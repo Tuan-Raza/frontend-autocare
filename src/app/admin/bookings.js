@@ -293,13 +293,13 @@ export default function AdminBookingsScreen() {
                             <ScrollView horizontal showsHorizontalScrollIndicator={false}>
                                 <View style={styles.table}>
                                     <View style={styles.tableHeader}>
-                                        <Text style={[styles.th, { width: 140 }]}>KODE BOOKING</Text>
-                                        <Text style={[styles.th, { width: 150 }]}>PELANGGAN</Text>
-                                        <Text style={[styles.th, { width: 140 }]}>KENDARAAN</Text>
-                                        <Text style={[styles.th, { width: 140 }]}>JADWAL SERVIS</Text>
-                                        <Text style={[styles.th, { width: 110 }]}>BIAYA</Text>
-                                        <Text style={[styles.th, { width: 120 }]}>STATUS</Text>
-                                        <Text style={[styles.th, { width: 170, textAlign: "center" }]}>
+                                        <Text style={[styles.th, styles.colKode]}>KODE BOOKING</Text>
+                                        <Text style={[styles.th, styles.colPelanggan]}>PELANGGAN</Text>
+                                        <Text style={[styles.th, styles.colKendaraan]}>KENDARAAN</Text>
+                                        <Text style={[styles.th, styles.colJadwal]}>JADWAL SERVIS</Text>
+                                        <Text style={[styles.th, styles.colBiaya]}>BIAYA</Text>
+                                        <Text style={[styles.th, styles.colStatus]}>STATUS</Text>
+                                        <Text style={[styles.th, styles.colAksi, { textAlign: "center" }]}>
                                             AKSI STATUS
                                         </Text>
                                     </View>
@@ -309,7 +309,7 @@ export default function AdminBookingsScreen() {
                                     ) : (
                                         bookings.map((b) => (
                                             <View key={b.id} style={styles.tableRow}>
-                                                <View style={{ width: 140 }}>
+                                                <View style={styles.colKode}>
                                                     <TouchableOpacity
                                                         style={styles.codeCopyButton}
                                                         onPress={() => handleCopyBookingCode(b.kode_booking, b.id)}
@@ -332,7 +332,7 @@ export default function AdminBookingsScreen() {
                                                                             ? "checkmark-circle"
                                                                             : "copy-outline"
                                                                     }
-                                                                    size={12}
+                                                                    size={11}
                                                                     color={
                                                                         copiedBookingId === b.id
                                                                             ? "#059669"
@@ -353,7 +353,7 @@ export default function AdminBookingsScreen() {
                                                     </TouchableOpacity>
                                                 </View>
 
-                                                <View style={{ width: 150 }}>
+                                                <View style={styles.colPelanggan}>
                                                     <Text style={styles.tdBold} numberOfLines={1}>
                                                         {b.nama_pelanggan || "-"}
                                                     </Text>
@@ -362,7 +362,7 @@ export default function AdminBookingsScreen() {
                                                     </Text>
                                                 </View>
 
-                                                <View style={{ width: 140 }}>
+                                                <View style={styles.colKendaraan}>
                                                     <Text style={styles.tdBold} numberOfLines={1}>
                                                         {b.merek} {b.model}
                                                     </Text>
@@ -371,7 +371,7 @@ export default function AdminBookingsScreen() {
                                                     </Text>
                                                 </View>
 
-                                                <View style={{ width: 140 }}>
+                                                <View style={styles.colJadwal}>
                                                     <Text style={styles.td}>
                                                         {formatDate(b.tanggal_booking)}
                                                     </Text>
@@ -380,16 +380,18 @@ export default function AdminBookingsScreen() {
                                                     </Text>
                                                 </View>
 
-                                                <Text style={[styles.tdBold, { width: 110 }]}>
-                                                    {formatCurrency(b.total_harga)}
-                                                </Text>
+                                                <View style={styles.colBiaya}>
+                                                    <Text style={styles.tdBold}>
+                                                        {formatCurrency(b.total_harga)}
+                                                    </Text>
+                                                </View>
 
-                                                <View style={{ width: 120 }}>
+                                                <View style={styles.colStatus}>
                                                     <AdminStatusBadge status={b.status} type="booking" />
                                                 </View>
 
                                                 {/* ACTION BUTTONS */}
-                                                <View style={[styles.actionCell, { width: 170 }]}>
+                                                <View style={[styles.actionCell, styles.colAksi]}>
                                                     {b.status === "menunggu" ? (
                                                         <TouchableOpacity
                                                             style={[styles.statusBtn, { backgroundColor: "#2563EB" }]}
@@ -722,7 +724,7 @@ const styles = StyleSheet.create({
         overflow: "hidden",
     },
     table: {
-        minWidth: 970,
+        minWidth: 1010,
     },
     tableHeader: {
         flexDirection: "row",
@@ -747,17 +749,51 @@ const styles = StyleSheet.create({
         borderBottomWidth: 1,
         borderBottomColor: "#F3F4F6",
     },
+    colKode: {
+        width: 175,
+        paddingRight: 12,
+        minWidth: 0,
+    },
+    colPelanggan: {
+        width: 165,
+        paddingLeft: 12,
+        paddingRight: 8,
+        minWidth: 0,
+    },
+    colKendaraan: {
+        width: 140,
+        paddingRight: 8,
+    },
+    colJadwal: {
+        width: 135,
+        paddingRight: 8,
+    },
+    colBiaya: {
+        width: 110,
+        paddingRight: 8,
+    },
+    colStatus: {
+        width: 115,
+        paddingRight: 8,
+    },
+    colAksi: {
+        width: 170,
+    },
     codeCopyButton: {
         paddingVertical: 2,
         paddingHorizontal: 4,
         borderRadius: 6,
         alignSelf: "flex-start",
+        maxWidth: "100%",
+        overflow: "hidden",
         ...(Platform.OS === "web" ? { cursor: "pointer" } : {}),
     },
     codeRow: {
         flexDirection: "row",
         alignItems: "center",
         gap: 6,
+        maxWidth: "100%",
+        minWidth: 0,
     },
     copyIconBadge: {
         width: 18,
@@ -768,6 +804,7 @@ const styles = StyleSheet.create({
         justifyContent: "center",
         borderWidth: 1,
         borderColor: "#FECACA",
+        flexShrink: 0,
     },
     copyIconBadgeCopied: {
         backgroundColor: "#ECFDF5",
@@ -791,9 +828,10 @@ const styles = StyleSheet.create({
     },
     codeText: {
         fontFamily: "Poppins_700Bold",
-        fontSize: 13,
+        fontSize: 12,
         fontWeight: "700",
         color: "#C8102E",
+        letterSpacing: 0.2,
     },
     bengkelSub: {
         fontFamily: "Poppins_400Regular",
