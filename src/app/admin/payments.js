@@ -41,6 +41,14 @@ export default function AdminPaymentsScreen() {
     const [actionLoading, setActionLoading] = useState(false);
     const [isProofZoomed, setIsProofZoomed] = useState(false);
 
+    // Feedback banner
+    const [feedback, setFeedback] = useState(null);
+
+    const showFeedback = (type, message) => {
+        setFeedback({ type, message });
+        setTimeout(() => setFeedback(null), 4000);
+    };
+
     const loadPayments = useCallback(async () => {
         try {
             const params = {};
@@ -79,12 +87,19 @@ export default function AdminPaymentsScreen() {
             if (res.success) {
                 setSelectedPayment(null);
                 setVerifyNote("");
+                showFeedback(
+                    "success",
+                    res.message ||
+                        `Pembayaran berhasil ${
+                            status === "terverifikasi" ? "disetujui" : "ditolak"
+                        }!`
+                );
                 loadPayments();
             } else {
-                alert(res.message || "Gagal memverifikasi pembayaran");
+                showFeedback("error", res.message || "Gagal memverifikasi pembayaran");
             }
         } catch (err) {
-            alert(err.message || "Terjadi kesalahan verifikasi");
+            showFeedback("error", err.message || "Terjadi kesalahan verifikasi");
         } finally {
             setActionLoading(false);
         }
@@ -119,6 +134,41 @@ export default function AdminPaymentsScreen() {
             refreshing={refreshing}
         >
             <View style={styles.container}>
+                {/* FEEDBACK BANNER */}
+                {feedback ? (
+                    <View
+                        style={[
+                            styles.feedbackBanner,
+                            feedback.type === "success"
+                                ? styles.feedbackSuccess
+                                : styles.feedbackError,
+                        ]}
+                    >
+                        <Ionicons
+                            name={
+                                feedback.type === "success"
+                                    ? "checkmark-circle"
+                                    : "alert-circle"
+                            }
+                            size={18}
+                            color={feedback.type === "success" ? "#065F46" : "#991B1B"}
+                        />
+                        <Text
+                            style={[
+                                styles.feedbackText,
+                                {
+                                    color:
+                                        feedback.type === "success"
+                                            ? "#065F46"
+                                            : "#991B1B",
+                                },
+                            ]}
+                        >
+                            {feedback.message}
+                        </Text>
+                    </View>
+                ) : null}
+
                 {/* FILTER TABS */}
                 <View style={styles.tabContainer}>
                     <ScrollView horizontal showsHorizontalScrollIndicator={false}>
@@ -971,5 +1021,29 @@ const styles = StyleSheet.create({
     zoomImg: {
         width: "100%",
         height: "100%",
+    },
+    feedbackBanner: {
+        flexDirection: "row",
+        alignItems: "center",
+        paddingHorizontal: 16,
+        paddingVertical: 12,
+        borderRadius: 10,
+        marginBottom: 16,
+        gap: 10,
+        borderWidth: 1,
+    },
+    feedbackSuccess: {
+        backgroundColor: "#ECFDF5",
+        borderColor: "#A7F3D0",
+    },
+    feedbackError: {
+        backgroundColor: "#FEF2F2",
+        borderColor: "#FECACA",
+    },
+    feedbackText: {
+        fontFamily: "Poppins_500Medium",
+        fontSize: 13,
+        fontWeight: "500",
+        flex: 1,
     },
 });

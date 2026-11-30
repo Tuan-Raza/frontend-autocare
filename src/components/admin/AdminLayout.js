@@ -10,6 +10,7 @@ import {
     useWindowDimensions,
 } from "react-native";
 import { adminApi } from "../../services/adminApi";
+import AdminConfirmModal from "./AdminConfirmModal";
 import AdminHeader from "./AdminHeader";
 import AdminSidebar from "./AdminSidebar";
 
@@ -26,6 +27,24 @@ export default function AdminLayout({
     const [adminUser, setAdminUser] = useState(null);
     const [authChecking, setAuthChecking] = useState(true);
     const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+    const [logoutModalVisible, setLogoutModalVisible] = useState(false);
+    const [isLoggingOut, setIsLoggingOut] = useState(false);
+    const [logoutError, setLogoutError] = useState("");
+
+    const handleConfirmLogout = async () => {
+        try {
+            setIsLoggingOut(true);
+            setLogoutError("");
+            await adminApi.logout();
+            setLogoutModalVisible(false);
+            setIsLoggingOut(false);
+            // Navigate to Goodbye Screen
+            router.replace("/admin/goodbye");
+        } catch (err) {
+            setIsLoggingOut(false);
+            setLogoutError(err?.message || "Gagal melakukan proses logout");
+        }
+    };
 
     useEffect(() => {
         let isMounted = true;
@@ -81,7 +100,10 @@ export default function AdminLayout({
             <View style={styles.body}>
                 {/* DESKTOP SIDEBAR */}
                 {!isMobile ? (
-                    <AdminSidebar adminUser={adminUser} />
+                    <AdminSidebar
+                        adminUser={adminUser}
+                        onLogout={() => setLogoutModalVisible(true)}
+                    />
                 ) : null}
 
                 {/* MOBILE SIDEBAR DRAWER */}
@@ -97,6 +119,10 @@ export default function AdminLayout({
                                 <AdminSidebar
                                     adminUser={adminUser}
                                     onClose={() => setMobileDrawerOpen(false)}
+                                    onLogout={() => {
+                                        setMobileDrawerOpen(false);
+                                        setLogoutModalVisible(true);
+                                    }}
                                 />
                             </View>
                             <View
@@ -116,10 +142,27 @@ export default function AdminLayout({
                         onRefresh={onRefresh}
                         refreshing={refreshing}
                         adminUser={adminUser}
+                        onLogout={() => setLogoutModalVisible(true)}
                     />
                     <View style={styles.contentBody}>{children}</View>
                 </View>
             </View>
+
+            {/* LOGOUT CONFIRMATION MODAL */}
+            <AdminConfirmModal
+                visible={logoutModalVisible}
+                title="Konfirmasi Logout"
+                message="Apakah Anda yakin ingin keluar dari akun Admin?"
+                confirmText="Ya, Logout"
+                cancelText="Batal"
+                confirmColor="#C8102E"
+                icon="log-out-outline"
+                iconColor="#C8102E"
+                iconBg="#FEE2E2"
+                loading={isLoggingOut}
+                onCancel={() => !isLoggingOut && setLogoutModalVisible(false)}
+                onConfirm={handleConfirmLogout}
+            />
         </SafeAreaView>
     );
 }

@@ -11,6 +11,7 @@ import {
     TouchableOpacity,
     View,
 } from "react-native";
+import AdminConfirmModal from "../../components/admin/AdminConfirmModal";
 import AdminLayout from "../../components/admin/AdminLayout";
 import { adminApi } from "../../services/adminApi";
 
@@ -20,6 +21,30 @@ export default function AdminVehiclesScreen() {
     const [vehicles, setVehicles] = useState([]);
     const [searchQuery, setSearchQuery] = useState("");
     const [selectedVehicle, setSelectedVehicle] = useState(null);
+
+    // Edit Modal state
+    const [editModalVisible, setEditModalVisible] = useState(false);
+    const [editVehicle, setEditVehicle] = useState(null);
+    const [editMerek, setEditMerek] = useState("");
+    const [editModel, setEditModel] = useState("");
+    const [editTahun, setEditTahun] = useState("");
+    const [editPlat, setEditPlat] = useState("");
+    const [editKm, setEditKm] = useState("");
+    const [saving, setSaving] = useState(false);
+    const [editError, setEditError] = useState("");
+
+    // Delete Modal state
+    const [deleteModalVisible, setDeleteModalVisible] = useState(false);
+    const [deleteTarget, setDeleteTarget] = useState(null);
+    const [deleting, setDeleting] = useState(false);
+
+    // Feedback banner
+    const [feedback, setFeedback] = useState(null);
+
+    const showFeedback = (type, message) => {
+        setFeedback({ type, message });
+        setTimeout(() => setFeedback(null), 4000);
+    };
 
     const loadVehicles = useCallback(async () => {
         try {
@@ -58,6 +83,70 @@ export default function AdminVehiclesScreen() {
         });
     };
 
+    const openEditModal = (vehicle) => {
+        setEditVehicle(vehicle);
+        setEditMerek(vehicle.merek || "");
+        setEditModel(vehicle.model || "");
+        setEditTahun(vehicle.tahun ? String(vehicle.tahun) : "");
+        setEditPlat(vehicle.nomor_polisi || "");
+        setEditKm(vehicle.kilometer ? String(vehicle.kilometer) : "");
+        setEditError("");
+        setEditModalVisible(true);
+    };
+
+    const handleSaveVehicle = async () => {
+        setEditError("");
+        if (!editPlat.trim()) {
+            setEditError("Nomor polisi kendaraan wajib diisi");
+            return;
+        }
+
+        try {
+            setSaving(true);
+            const res = await adminApi.updateVehicle(editVehicle.id, {
+                merek: editMerek.trim(),
+                model: editModel.trim(),
+                tahun: editTahun ? Number(editTahun) : null,
+                nomor_polisi: editPlat.trim(),
+                kilometer: editKm ? Number(editKm) : null,
+            });
+
+            if (res.success) {
+                setEditModalVisible(false);
+                showFeedback("success", res.message || "Data kendaraan berhasil diperbarui!");
+                loadVehicles();
+            } else {
+                setEditError(res.message || "Gagal memperbarui kendaraan");
+            }
+        } catch (err) {
+            setEditError(err.message || "Gagal memperbarui kendaraan");
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    const handleDeleteVehicle = (vehicle) => {
+        setDeleteTarget(vehicle);
+        setDeleteModalVisible(true);
+    };
+
+    const confirmDeleteVehicle = async () => {
+        if (!deleteTarget) return;
+        try {
+            setDeleting(true);
+            const res = await adminApi.deleteVehicle(deleteTarget.id);
+            setDeleteModalVisible(false);
+            setDeleteTarget(null);
+            showFeedback("success", res.message || "Kendaraan berhasil dihapus!");
+            loadVehicles();
+        } catch (err) {
+            showFeedback("error", err.message || "Gagal menghapus kendaraan");
+            setDeleteModalVisible(false);
+        } finally {
+            setDeleting(false);
+        }
+    };
+
     return (
         <AdminLayout
             title="Data Kendaraan Pelanggan"
@@ -66,6 +155,41 @@ export default function AdminVehiclesScreen() {
             refreshing={refreshing}
         >
             <View style={styles.container}>
+                {/* FEEDBACK BANNER */}
+                {feedback ? (
+                    <View
+                        style={[
+                            styles.feedbackBanner,
+                            feedback.type === "success"
+                                ? styles.feedbackSuccess
+                                : styles.feedbackError,
+                        ]}
+                    >
+                        <Ionicons
+                            name={
+                                feedback.type === "success"
+                                    ? "checkmark-circle"
+                                    : "alert-circle"
+                            }
+                            size={18}
+                            color={feedback.type === "success" ? "#065F46" : "#991B1B"}
+                        />
+                        <Text
+                            style={[
+                                styles.feedbackText,
+                                {
+                                    color:
+                                        feedback.type === "success"
+                                            ? "#065F46"
+                                            : "#991B1B",
+                                },
+                            ]}
+                        >
+                            {feedback.message}
+                        </Text>
+                    </View>
+                ) : null}
+
                 {/* SEARCH BAR */}
                 <View style={styles.topBar}>
                     <View style={styles.searchWrapper}>
@@ -111,7 +235,7 @@ export default function AdminVehiclesScreen() {
                                         <Text style={[styles.th, { width: 100 }]}>KILOMETER</Text>
                                         <Text style={[styles.th, { width: 100 }]}>TOTAL SERVIS</Text>
                                         <Text style={[styles.th, { width: 110 }]}>TERDAFTAR</Text>
-                                        <Text style={[styles.th, { width: 80, textAlign: "center" }]}>
+                                        <Text style={[styles.th, { width: 110, textAlign: "center" }]}>
                                             AKSI
                                         </Text>
                                     </View>
@@ -120,7 +244,7 @@ export default function AdminVehiclesScreen() {
                                         <Text style={styles.emptyText}>Tidak ada data kendaraan ditemukan.</Text>
                                     ) : (
                                         vehicles.map((v) => (
-                                            <View key={v.id} style={styles.tableRow}>
+                                             <View key={v.id} style={styles.tableRow}>
                                                 <View style={{ width: 140 }}>
                                                     <View style={styles.plateBadge}>
                                                         <Text style={styles.plateText}>{v.nomor_polisi}</Text>
@@ -151,12 +275,27 @@ export default function AdminVehiclesScreen() {
                                                 <Text style={[styles.td, { width: 110 }]}>
                                                     {formatDate(v.created_at)}
                                                 </Text>
-                                                <View style={[styles.actionCell, { width: 80 }]}>
+                                                <View style={[styles.actionCell, { width: 110 }]}>
                                                     <TouchableOpacity
                                                         style={styles.iconBtn}
                                                         onPress={() => setSelectedVehicle(v)}
+                                                        accessibilityLabel="Lihat Detail"
                                                     >
                                                         <Ionicons name="eye-outline" size={17} color="#2563EB" />
+                                                    </TouchableOpacity>
+                                                    <TouchableOpacity
+                                                        style={styles.iconBtn}
+                                                        onPress={() => openEditModal(v)}
+                                                        accessibilityLabel="Edit Kendaraan"
+                                                    >
+                                                        <Ionicons name="create-outline" size={17} color="#D97706" />
+                                                    </TouchableOpacity>
+                                                    <TouchableOpacity
+                                                        style={styles.iconBtn}
+                                                        onPress={() => handleDeleteVehicle(v)}
+                                                        accessibilityLabel="Hapus Kendaraan"
+                                                    >
+                                                        <Ionicons name="trash-outline" size={17} color="#EF4444" />
                                                     </TouchableOpacity>
                                                 </View>
                                             </View>
@@ -229,11 +368,231 @@ export default function AdminVehiclesScreen() {
                     </View>
                 </View>
             </Modal>
+
+            {/* EDIT VEHICLE MODAL */}
+            <Modal
+                visible={editModalVisible}
+                transparent={true}
+                animationType="fade"
+                onRequestClose={() => setEditModalVisible(false)}
+            >
+                <View style={styles.modalOverlay}>
+                    <View style={styles.modalCard}>
+                        <View style={styles.modalHeader}>
+                            <Text style={styles.modalTitle}>Edit Kendaraan</Text>
+                            <TouchableOpacity onPress={() => setEditModalVisible(false)}>
+                                <Ionicons name="close" size={22} color="#6B7280" />
+                            </TouchableOpacity>
+                        </View>
+                        <View style={styles.modalBody}>
+                            {editError ? (
+                                <View style={styles.formErrorBanner}>
+                                    <Ionicons name="alert-circle" size={16} color="#DC2626" />
+                                    <Text style={styles.formErrorText}>{editError}</Text>
+                                </View>
+                            ) : null}
+
+                            <View style={styles.formGroup}>
+                                <Text style={styles.formLabel}>Nomor Polisi (Plat) *</Text>
+                                <TextInput
+                                    style={styles.formInput}
+                                    placeholder="Contoh: B 1234 ABC"
+                                    placeholderTextColor="#9CA3AF"
+                                    autoCapitalize="characters"
+                                    value={editPlat}
+                                    onChangeText={setEditPlat}
+                                />
+                            </View>
+                            <View style={styles.formRow}>
+                                <View style={[styles.formGroup, { flex: 1 }]}>
+                                    <Text style={styles.formLabel}>Merek</Text>
+                                    <TextInput
+                                        style={styles.formInput}
+                                        placeholder="Toyota"
+                                        placeholderTextColor="#9CA3AF"
+                                        value={editMerek}
+                                        onChangeText={setEditMerek}
+                                    />
+                                </View>
+                                <View style={[styles.formGroup, { flex: 1 }]}>
+                                    <Text style={styles.formLabel}>Model / Tipe</Text>
+                                    <TextInput
+                                        style={styles.formInput}
+                                        placeholder="Avanza"
+                                        placeholderTextColor="#9CA3AF"
+                                        value={editModel}
+                                        onChangeText={setEditModel}
+                                    />
+                                </View>
+                            </View>
+                            <View style={styles.formRow}>
+                                <View style={[styles.formGroup, { flex: 1 }]}>
+                                    <Text style={styles.formLabel}>Tahun Pembuatan</Text>
+                                    <TextInput
+                                        style={styles.formInput}
+                                        placeholder="2022"
+                                        placeholderTextColor="#9CA3AF"
+                                        keyboardType="numeric"
+                                        value={editTahun}
+                                        onChangeText={setEditTahun}
+                                    />
+                                </View>
+                                <View style={[styles.formGroup, { flex: 1 }]}>
+                                    <Text style={styles.formLabel}>Kilometer Terakhir</Text>
+                                    <TextInput
+                                        style={styles.formInput}
+                                        placeholder="25000"
+                                        placeholderTextColor="#9CA3AF"
+                                        keyboardType="numeric"
+                                        value={editKm}
+                                        onChangeText={setEditKm}
+                                    />
+                                </View>
+                            </View>
+                        </View>
+                        <View style={styles.modalFooter}>
+                            <TouchableOpacity
+                                style={styles.cancelBtn}
+                                onPress={() => setEditModalVisible(false)}
+                            >
+                                <Text style={styles.cancelBtnText}>Batal</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                                style={styles.saveBtn}
+                                onPress={handleSaveVehicle}
+                                disabled={saving}
+                            >
+                                {saving ? (
+                                    <ActivityIndicator size="small" color="#FFFFFF" />
+                                ) : (
+                                    <Text style={styles.saveBtnText}>Simpan Perubahan</Text>
+                                )}
+                            </TouchableOpacity>
+                        </View>
+                    </View>
+                </View>
+            </Modal>
+
+            {/* DELETE VEHICLE CONFIRMATION MODAL */}
+            <AdminConfirmModal
+                visible={deleteModalVisible}
+                title="Konfirmasi Hapus Kendaraan"
+                message={`Apakah Anda yakin ingin menghapus data kendaraan "${deleteTarget?.merek} ${deleteTarget?.model} (${deleteTarget?.nomor_polisi})"? Data yang memiliki riwayat booking tidak dapat dihapus.`}
+                confirmText="Ya, Hapus"
+                cancelText="Batal"
+                confirmColor="#C8102E"
+                icon="trash-outline"
+                iconColor="#DC2626"
+                iconBg="#FEE2E2"
+                loading={deleting}
+                onCancel={() => !deleting && setDeleteModalVisible(false)}
+                onConfirm={confirmDeleteVehicle}
+            />
         </AdminLayout>
     );
 }
 
 const styles = StyleSheet.create({
+    feedbackBanner: {
+        flexDirection: "row",
+        alignItems: "center",
+        paddingHorizontal: 16,
+        paddingVertical: 12,
+        borderRadius: 10,
+        marginBottom: 16,
+        gap: 10,
+        borderWidth: 1,
+    },
+    feedbackSuccess: {
+        backgroundColor: "#ECFDF5",
+        borderColor: "#A7F3D0",
+    },
+    feedbackError: {
+        backgroundColor: "#FEF2F2",
+        borderColor: "#FECACA",
+    },
+    feedbackText: {
+        fontFamily: "Poppins_500Medium",
+        fontSize: 13,
+        fontWeight: "500",
+        flex: 1,
+    },
+    formErrorBanner: {
+        flexDirection: "row",
+        alignItems: "center",
+        backgroundColor: "#FEF2F2",
+        borderColor: "#FECACA",
+        borderWidth: 1,
+        paddingHorizontal: 12,
+        paddingVertical: 8,
+        borderRadius: 8,
+        marginBottom: 14,
+        gap: 6,
+    },
+    formErrorText: {
+        fontFamily: "Poppins_500Medium",
+        fontSize: 12,
+        fontWeight: "500",
+        color: "#DC2626",
+        flex: 1,
+    },
+    formRow: {
+        flexDirection: "row",
+        gap: 12,
+    },
+    formGroup: {
+        marginBottom: 14,
+    },
+    formLabel: {
+        fontFamily: "Poppins_600SemiBold",
+        fontSize: 12,
+        color: "#374151",
+        marginBottom: 6,
+    },
+    formInput: {
+        fontFamily: "Poppins_400Regular",
+        borderWidth: 1,
+        borderColor: "#D1D5DB",
+        borderRadius: 8,
+        paddingHorizontal: 12,
+        height: 42,
+        fontSize: 13,
+        color: "#111827",
+        backgroundColor: "#F9FAFB",
+    },
+    modalFooter: {
+        flexDirection: "row",
+        justifyContent: "flex-end",
+        padding: 16,
+        borderTopWidth: 1,
+        borderTopColor: "#E5E7EB",
+        gap: 10,
+    },
+    cancelBtn: {
+        paddingVertical: 9,
+        paddingHorizontal: 16,
+        borderRadius: 8,
+        borderWidth: 1,
+        borderColor: "#D1D5DB",
+    },
+    cancelBtnText: {
+        fontFamily: "Poppins_600SemiBold",
+        color: "#4B5563",
+        fontSize: 13,
+        fontWeight: "600",
+    },
+    saveBtn: {
+        backgroundColor: "#C8102E",
+        paddingVertical: 9,
+        paddingHorizontal: 18,
+        borderRadius: 8,
+    },
+    saveBtnText: {
+        fontFamily: "Poppins_700Bold",
+        color: "#FFFFFF",
+        fontSize: 13,
+        fontWeight: "700",
+    },
     container: {
         flex: 1,
         padding: 20,

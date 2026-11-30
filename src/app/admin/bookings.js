@@ -3,7 +3,6 @@ import { useLocalSearchParams } from "expo-router";
 import React, { useCallback, useEffect, useState } from "react";
 import {
     ActivityIndicator,
-    Alert,
     Modal,
     Platform,
     RefreshControl,
@@ -14,6 +13,7 @@ import {
     TouchableOpacity,
     View,
 } from "react-native";
+import AdminConfirmModal from "../../components/admin/AdminConfirmModal";
 import AdminLayout from "../../components/admin/AdminLayout";
 import AdminStatusBadge from "../../components/admin/AdminStatusBadge";
 import { adminApi } from "../../services/adminApi";
@@ -45,6 +45,54 @@ export default function AdminBookingsScreen() {
     const [cancelModalVisible, setCancelModalVisible] = useState(false);
     const [cancelReason, setCancelReason] = useState("");
     const [actionLoading, setActionLoading] = useState(false);
+
+    // Delete Booking state
+    const [deleteModalVisible, setDeleteModalVisible] = useState(false);
+    const [deleteTargetBooking, setDeleteTargetBooking] = useState(null);
+    const [deleting, setDeleting] = useState(false);
+
+    // Feedback banner
+    const [feedback, setFeedback] = useState(null);
+
+    // Copy booking code state
+    const [copiedBookingId, setCopiedBookingId] = useState(null);
+
+    const handleCopyBookingCode = async (code, id) => {
+        try {
+            const cleanCode = String(code || "").trim();
+            if (!cleanCode) return;
+
+            if (typeof navigator !== "undefined" && navigator.clipboard && navigator.clipboard.writeText) {
+                await navigator.clipboard.writeText(cleanCode);
+            } else if (Platform.OS === "web" && typeof document !== "undefined") {
+                const textArea = document.createElement("textarea");
+                textArea.value = cleanCode;
+                textArea.style.position = "fixed";
+                textArea.style.left = "-999999px";
+                textArea.style.top = "-999999px";
+                document.body.appendChild(textArea);
+                textArea.focus();
+                textArea.select();
+                document.execCommand("copy");
+                document.body.removeChild(textArea);
+            }
+
+            setCopiedBookingId(id);
+            showFeedback("success", `Kode booking #${cleanCode} berhasil disalin ke clipboard!`);
+
+            setTimeout(() => {
+                setCopiedBookingId((prev) => (prev === id ? null : prev));
+            }, 2000);
+        } catch (err) {
+            console.error("Failed to copy booking code:", err);
+            showFeedback("error", "Gagal menyalin kode booking ke clipboard.");
+        }
+    };
+
+    const showFeedback = (type, message) => {
+        setFeedback({ type, message });
+        setTimeout(() => setFeedback(null), 4000);
+    };
 
     const loadBookings = useCallback(async () => {
         try {
@@ -84,14 +132,37 @@ export default function AdminBookingsScreen() {
                 setCancelModalVisible(false);
                 setDetailModalVisible(false);
                 setCancelReason("");
+                showFeedback("success", res.message || `Status booking berhasil diubah menjadi ${newStatus}`);
                 loadBookings();
             } else {
-                alert(res.message || "Gagal mengubah status booking");
+                showFeedback("error", res.message || "Gagal mengubah status booking");
             }
         } catch (err) {
-            alert(err.message || "Terjadi kesalahan saat mengubah status");
+            showFeedback("error", err.message || "Terjadi kesalahan saat mengubah status");
         } finally {
             setActionLoading(false);
+        }
+    };
+
+    const handleDeleteBooking = (booking) => {
+        setDeleteTargetBooking(booking);
+        setDeleteModalVisible(true);
+    };
+
+    const confirmDeleteBooking = async () => {
+        if (!deleteTargetBooking) return;
+        try {
+            setDeleting(true);
+            const res = await adminApi.deleteBooking(deleteTargetBooking.id);
+            setDeleteModalVisible(false);
+            setDeleteTargetBooking(null);
+            showFeedback("success", res.message || "Data booking berhasil dihapus!");
+            loadBookings();
+        } catch (err) {
+            showFeedback("error", err.message || "Gagal menghapus booking");
+            setDeleteModalVisible(false);
+        } finally {
+            setDeleting(false);
         }
     };
 
@@ -122,6 +193,41 @@ export default function AdminBookingsScreen() {
             refreshing={refreshing}
         >
             <View style={styles.container}>
+                {/* FEEDBACK BANNER */}
+                {feedback ? (
+                    <View
+                        style={[
+                            styles.feedbackBanner,
+                            feedback.type === "success"
+                                ? styles.feedbackSuccess
+                                : styles.feedbackError,
+                        ]}
+                    >
+                        <Ionicons
+                            name={
+                                feedback.type === "success"
+                                    ? "checkmark-circle"
+                                    : "alert-circle"
+                            }
+                            size={18}
+                            color={feedback.type === "success" ? "#065F46" : "#991B1B"}
+                        />
+                        <Text
+                            style={[
+                                styles.feedbackText,
+                                {
+                                    color:
+                                        feedback.type === "success"
+                                            ? "#065F46"
+                                            : "#991B1B",
+                                },
+                            ]}
+                        >
+                            {feedback.message}
+                        </Text>
+                    </View>
+                ) : null}
+
                 {/* SEARCH & STATUS FILTER CHIPS */}
                 <View style={styles.topBar}>
                     <View style={styles.searchWrapper}>
@@ -187,7 +293,7 @@ export default function AdminBookingsScreen() {
                             <ScrollView horizontal showsHorizontalScrollIndicator={false}>
                                 <View style={styles.table}>
                                     <View style={styles.tableHeader}>
-                                        <Text style={[styles.th, { width: 130 }]}>KODE BOOKING</Text>
+                                        <Text style={[styles.th, { width: 140 }]}>KODE BOOKING</Text>
                                         <Text style={[styles.th, { width: 150 }]}>PELANGGAN</Text>
                                         <Text style={[styles.th, { width: 140 }]}>KENDARAAN</Text>
                                         <Text style={[styles.th, { width: 140 }]}>JADWAL SERVIS</Text>
@@ -203,18 +309,49 @@ export default function AdminBookingsScreen() {
                                     ) : (
                                         bookings.map((b) => (
                                             <View key={b.id} style={styles.tableRow}>
-                                                <TouchableOpacity
-                                                    style={{ width: 130 }}
-                                                    onPress={() => {
-                                                        setSelectedBooking(b);
-                                                        setDetailModalVisible(true);
-                                                    }}
-                                                >
-                                                    <Text style={styles.codeText}>#{b.kode_booking}</Text>
-                                                    <Text style={styles.bengkelSub} numberOfLines={1}>
-                                                        {b.nama_bengkel || "AutoCare"}
-                                                    </Text>
-                                                </TouchableOpacity>
+                                                <View style={{ width: 140 }}>
+                                                    <TouchableOpacity
+                                                        style={styles.codeCopyButton}
+                                                        onPress={() => handleCopyBookingCode(b.kode_booking, b.id)}
+                                                        activeOpacity={0.7}
+                                                        accessibilityLabel={`Salin kode booking #${b.kode_booking}`}
+                                                    >
+                                                        <View style={styles.codeRow}>
+                                                            <Text style={styles.codeText} numberOfLines={1}>
+                                                                #{b.kode_booking}
+                                                            </Text>
+                                                            <View
+                                                                style={[
+                                                                    styles.copyIconBadge,
+                                                                    copiedBookingId === b.id && styles.copyIconBadgeCopied,
+                                                                ]}
+                                                            >
+                                                                <Ionicons
+                                                                    name={
+                                                                        copiedBookingId === b.id
+                                                                            ? "checkmark-circle"
+                                                                            : "copy-outline"
+                                                                    }
+                                                                    size={12}
+                                                                    color={
+                                                                        copiedBookingId === b.id
+                                                                            ? "#059669"
+                                                                            : "#C8102E"
+                                                                    }
+                                                                />
+                                                            </View>
+                                                        </View>
+                                                        {copiedBookingId === b.id ? (
+                                                            <View style={styles.copiedBadge}>
+                                                                <Text style={styles.copiedBadgeText}>Tersalin!</Text>
+                                                            </View>
+                                                        ) : (
+                                                            <Text style={styles.bengkelSub} numberOfLines={1}>
+                                                                {b.nama_bengkel || "AutoCare"}
+                                                            </Text>
+                                                        )}
+                                                    </TouchableOpacity>
+                                                </View>
 
                                                 <View style={{ width: 150 }}>
                                                     <Text style={styles.tdBold} numberOfLines={1}>
@@ -297,6 +434,14 @@ export default function AdminBookingsScreen() {
                                                         }}
                                                     >
                                                         <Ionicons name="eye-outline" size={16} color="#4B5563" />
+                                                    </TouchableOpacity>
+
+                                                    <TouchableOpacity
+                                                        style={styles.deleteIconBtn}
+                                                        onPress={() => handleDeleteBooking(b)}
+                                                        accessibilityLabel="Hapus Booking"
+                                                    >
+                                                        <Ionicons name="trash-outline" size={16} color="#EF4444" />
                                                     </TouchableOpacity>
                                                 </View>
                                             </View>
@@ -449,11 +594,58 @@ export default function AdminBookingsScreen() {
                     </View>
                 </View>
             </Modal>
+
+            {/* DELETE BOOKING CONFIRMATION MODAL */}
+            <AdminConfirmModal
+                visible={deleteModalVisible}
+                title="Konfirmasi Hapus Booking"
+                message={`Apakah Anda yakin ingin menghapus data booking #${deleteTargetBooking?.kode_booking} (${deleteTargetBooking?.nama_pelanggan || "Pelanggan"})? Data transaksi dan detail layanan terkait akan ikut dihapus.`}
+                confirmText="Ya, Hapus"
+                cancelText="Batal"
+                confirmColor="#C8102E"
+                icon="trash-outline"
+                iconColor="#DC2626"
+                iconBg="#FEE2E2"
+                loading={deleting}
+                onCancel={() => !deleting && setDeleteModalVisible(false)}
+                onConfirm={confirmDeleteBooking}
+            />
         </AdminLayout>
     );
 }
 
 const styles = StyleSheet.create({
+    feedbackBanner: {
+        flexDirection: "row",
+        alignItems: "center",
+        paddingHorizontal: 16,
+        paddingVertical: 12,
+        borderRadius: 10,
+        marginBottom: 16,
+        gap: 10,
+        borderWidth: 1,
+    },
+    feedbackSuccess: {
+        backgroundColor: "#ECFDF5",
+        borderColor: "#A7F3D0",
+    },
+    feedbackError: {
+        backgroundColor: "#FEF2F2",
+        borderColor: "#FECACA",
+    },
+    feedbackText: {
+        fontFamily: "Poppins_500Medium",
+        fontSize: 13,
+        fontWeight: "500",
+        flex: 1,
+    },
+    deleteIconBtn: {
+        padding: 6,
+        borderRadius: 6,
+        backgroundColor: "#FEF2F2",
+        borderWidth: 1,
+        borderColor: "#FEE2E2",
+    },
     container: {
         flex: 1,
         padding: 20,
@@ -530,7 +722,7 @@ const styles = StyleSheet.create({
         overflow: "hidden",
     },
     table: {
-        minWidth: 960,
+        minWidth: 970,
     },
     tableHeader: {
         flexDirection: "row",
@@ -554,6 +746,48 @@ const styles = StyleSheet.create({
         paddingHorizontal: 16,
         borderBottomWidth: 1,
         borderBottomColor: "#F3F4F6",
+    },
+    codeCopyButton: {
+        paddingVertical: 2,
+        paddingHorizontal: 4,
+        borderRadius: 6,
+        alignSelf: "flex-start",
+        ...(Platform.OS === "web" ? { cursor: "pointer" } : {}),
+    },
+    codeRow: {
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 6,
+    },
+    copyIconBadge: {
+        width: 18,
+        height: 18,
+        borderRadius: 4,
+        backgroundColor: "#FEF2F2",
+        alignItems: "center",
+        justifyContent: "center",
+        borderWidth: 1,
+        borderColor: "#FECACA",
+    },
+    copyIconBadgeCopied: {
+        backgroundColor: "#ECFDF5",
+        borderColor: "#A7F3D0",
+    },
+    copiedBadge: {
+        marginTop: 2,
+        backgroundColor: "#ECFDF5",
+        borderRadius: 4,
+        paddingHorizontal: 6,
+        paddingVertical: 1,
+        alignSelf: "flex-start",
+        borderWidth: 1,
+        borderColor: "#A7F3D0",
+    },
+    copiedBadgeText: {
+        fontFamily: "Poppins_600SemiBold",
+        fontSize: 10,
+        fontWeight: "600",
+        color: "#059669",
     },
     codeText: {
         fontFamily: "Poppins_700Bold",

@@ -1,6 +1,8 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import React from "react";
 import {
+    Image,
+    Platform,
     StyleSheet,
     Text,
     TouchableOpacity,
@@ -15,82 +17,150 @@ export default function AdminHeader({
     onRefresh,
     refreshing = false,
     adminUser,
+    onLogout,
 }) {
     const { width } = useWindowDimensions();
     const isMobile = width < 768;
 
     return (
-        <View style={styles.header}>
-            <View style={styles.leftSection}>
-                {isMobile ? (
-                    <TouchableOpacity
-                        onPress={onToggleSidebar}
-                        style={styles.menuButton}
-                        activeOpacity={0.7}
-                    >
-                        <Ionicons name="menu-outline" size={26} color="#1F2937" />
-                    </TouchableOpacity>
-                ) : null}
-                <View>
-                    <Text style={styles.title}>{title}</Text>
-                    {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
+        <View style={[styles.headerContainer, isMobile && styles.headerContainerMobile]}>
+            {/* TOP BAR */}
+            <View style={styles.headerTopRow}>
+                {/* LEFT SECTION */}
+                <View style={styles.leftSection}>
+                    {isMobile ? (
+                        <View style={styles.mobileBrandRow}>
+                            <TouchableOpacity
+                                onPress={onToggleSidebar}
+                                style={styles.menuButton}
+                                activeOpacity={0.7}
+                                accessibilityLabel="Buka menu navigasi"
+                            >
+                                <Ionicons name="menu-outline" size={24} color="#1F2937" />
+                            </TouchableOpacity>
+
+                            <View style={styles.mobileBrandIdentity}>
+                                <Image
+                                    source={require("../../../assets/images/autocare-logo.png")}
+                                    style={styles.mobileLogo}
+                                    resizeMode="contain"
+                                />
+                                <View>
+                                    <Text style={styles.mobileBrandTitle}>AutoCare</Text>
+                                    <View style={styles.mobileAdminPill}>
+                                        <Text style={styles.mobileAdminPillText}>ADMIN</Text>
+                                    </View>
+                                </View>
+                            </View>
+                        </View>
+                    ) : (
+                        <View style={styles.desktopTitleSection}>
+                            <Text style={styles.title} numberOfLines={1}>
+                                {title}
+                            </Text>
+                            {subtitle ? (
+                                <Text style={styles.subtitle} numberOfLines={1}>
+                                    {subtitle}
+                                </Text>
+                            ) : null}
+                        </View>
+                    )}
+                </View>
+
+                {/* RIGHT ACTIONS */}
+                <View style={styles.rightSection}>
+                    {/* REFRESH BUTTON */}
+                    {onRefresh ? (
+                        <TouchableOpacity
+                            onPress={onRefresh}
+                            style={styles.actionBtn}
+                            disabled={refreshing}
+                            activeOpacity={0.7}
+                            accessibilityLabel="Muat ulang data"
+                        >
+                            <Ionicons
+                                name="refresh-outline"
+                                size={19}
+                                color={refreshing ? "#9CA3AF" : "#4B5563"}
+                            />
+                        </TouchableOpacity>
+                    ) : null}
+
+                    {/* MOBILE QUICK LOGOUT BUTTON */}
+                    {isMobile && onLogout ? (
+                        <TouchableOpacity
+                            onPress={onLogout}
+                            style={[styles.actionBtn, styles.logoutActionBtn]}
+                            activeOpacity={0.7}
+                            accessibilityLabel="Keluar dari akun admin"
+                        >
+                            <Ionicons name="log-out-outline" size={19} color="#DC2626" />
+                        </TouchableOpacity>
+                    ) : null}
+
+                    {/* ADMIN PROFILE AVATAR / BADGE */}
+                    <View style={styles.profileBadge}>
+                        <View style={styles.headerAvatar}>
+                            <Text style={styles.headerAvatarText}>
+                                {(adminUser?.nama || "A").charAt(0).toUpperCase()}
+                            </Text>
+                        </View>
+
+                        {!isMobile ? (
+                            <View style={styles.adminMeta}>
+                                <Text style={styles.adminName} numberOfLines={1}>
+                                    {adminUser?.nama || "Admin"}
+                                </Text>
+                                <Text style={styles.adminRole}>Administrator</Text>
+                            </View>
+                        ) : null}
+                    </View>
                 </View>
             </View>
 
-            <View style={styles.rightSection}>
-                {onRefresh ? (
-                    <TouchableOpacity
-                        onPress={onRefresh}
-                        style={styles.iconButton}
-                        disabled={refreshing}
-                        activeOpacity={0.7}
-                    >
-                        <Ionicons
-                            name="refresh-outline"
-                            size={20}
-                            color={refreshing ? "#9CA3AF" : "#4B5563"}
-                        />
-                    </TouchableOpacity>
-                ) : null}
-
-                <View style={styles.profileBadge}>
-                    <View style={styles.headerAvatar}>
-                        <Text style={styles.headerAvatarText}>
-                            {(adminUser?.nama || "A").charAt(0).toUpperCase()}
+            {/* MOBILE PAGE TITLE SUB-BAR */}
+            {isMobile && title ? (
+                <View style={styles.mobileTitleSubBar}>
+                    <Text style={styles.mobilePageTitle} numberOfLines={1}>
+                        {title}
+                    </Text>
+                    {subtitle ? (
+                        <Text style={styles.mobilePageSubtitle} numberOfLines={1}>
+                            {subtitle}
                         </Text>
-                    </View>
-                    {!isMobile ? (
-                        <View style={styles.adminMeta}>
-                            <Text style={styles.adminName} numberOfLines={1}>
-                                {adminUser?.nama || "Admin"}
-                            </Text>
-                            <Text style={styles.adminRole}>Administrator</Text>
-                        </View>
                     ) : null}
                 </View>
-            </View>
+            ) : null}
         </View>
     );
 }
 
 const styles = StyleSheet.create({
-    header: {
-        height: 64,
+    headerContainer: {
         backgroundColor: "#FFFFFF",
         borderBottomWidth: 1,
         borderBottomColor: "#E5E7EB",
+        paddingHorizontal: 24,
+        paddingVertical: 14,
+        zIndex: 20,
+    },
+    headerContainerMobile: {
+        paddingHorizontal: 16,
+        paddingTop: 10,
+        paddingBottom: 10,
+    },
+    headerTopRow: {
         flexDirection: "row",
         alignItems: "center",
         justifyContent: "space-between",
-        paddingHorizontal: 20,
     },
     leftSection: {
         flexDirection: "row",
         alignItems: "center",
+        flex: 1,
     },
-    menuButton: {
-        marginRight: 12,
-        padding: 4,
+    desktopTitleSection: {
+        flex: 1,
     },
     title: {
         fontFamily: "Poppins_700Bold",
@@ -104,33 +174,87 @@ const styles = StyleSheet.create({
         color: "#6B7280",
         marginTop: 2,
     },
-    rightSection: {
+    mobileBrandRow: {
         flexDirection: "row",
         alignItems: "center",
-        gap: 12,
+        gap: 10,
     },
-    iconButton: {
-        width: 36,
-        height: 36,
-        borderRadius: 8,
+    menuButton: {
+        width: 38,
+        height: 38,
+        borderRadius: 10,
         backgroundColor: "#F3F4F6",
         alignItems: "center",
         justifyContent: "center",
+        borderWidth: 1,
+        borderColor: "#E5E7EB",
+    },
+    mobileBrandIdentity: {
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 8,
+    },
+    mobileLogo: {
+        width: 28,
+        height: 28,
+    },
+    mobileBrandTitle: {
+        fontFamily: "Poppins_800ExtraBold",
+        fontSize: 14,
+        fontWeight: "800",
+        color: "#111827",
+        lineHeight: 16,
+    },
+    mobileAdminPill: {
+        backgroundColor: "#FEE2E2",
+        paddingHorizontal: 5,
+        paddingVertical: 1,
+        borderRadius: 3,
+        alignSelf: "flex-start",
+        marginTop: 1,
+    },
+    mobileAdminPillText: {
+        fontFamily: "Poppins_700Bold",
+        fontSize: 8,
+        fontWeight: "700",
+        color: "#C8102E",
+        letterSpacing: 0.5,
+    },
+    rightSection: {
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 8,
+    },
+    actionBtn: {
+        width: 38,
+        height: 38,
+        borderRadius: 10,
+        backgroundColor: "#F3F4F6",
+        alignItems: "center",
+        justifyContent: "center",
+        borderWidth: 1,
+        borderColor: "#E5E7EB",
+    },
+    logoutActionBtn: {
+        backgroundColor: "#FEF2F2",
+        borderColor: "#FEE2E2",
     },
     profileBadge: {
         flexDirection: "row",
         alignItems: "center",
-        paddingVertical: 4,
-        paddingHorizontal: 6,
-        borderRadius: 20,
     },
     headerAvatar: {
-        width: 32,
-        height: 32,
-        borderRadius: 16,
+        width: 34,
+        height: 34,
+        borderRadius: 17,
         backgroundColor: "#C8102E",
         alignItems: "center",
         justifyContent: "center",
+        shadowColor: "#C8102E",
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.2,
+        shadowRadius: 4,
+        elevation: 2,
     },
     headerAvatarText: {
         fontFamily: "Poppins_700Bold",
@@ -139,7 +263,7 @@ const styles = StyleSheet.create({
         fontSize: 13,
     },
     adminMeta: {
-        marginLeft: 8,
+        marginLeft: 10,
     },
     adminName: {
         fontFamily: "Poppins_600SemiBold",
@@ -149,9 +273,26 @@ const styles = StyleSheet.create({
         maxWidth: 140,
     },
     adminRole: {
-        fontFamily: "Poppins_600SemiBold",
-        fontSize: 10,
-        color: "#C8102E",
-        fontWeight: "600",
+        fontFamily: "Poppins_400Regular",
+        fontSize: 11,
+        color: "#6B7280",
+    },
+    mobileTitleSubBar: {
+        marginTop: 8,
+        paddingTop: 8,
+        borderTopWidth: 1,
+        borderTopColor: "#F3F4F6",
+    },
+    mobilePageTitle: {
+        fontFamily: "Poppins_700Bold",
+        fontSize: 15,
+        fontWeight: "700",
+        color: "#111827",
+    },
+    mobilePageSubtitle: {
+        fontFamily: "Poppins_400Regular",
+        fontSize: 11,
+        color: "#6B7280",
+        marginTop: 1,
     },
 });

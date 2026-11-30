@@ -120,6 +120,16 @@ export const adminApi = {
         return handleResponse(response);
     },
 
+    async createUser(data) {
+        const headers = await getAuthHeaders();
+        const response = await fetch(`${API_URL}/api/admin/users`, {
+            method: "POST",
+            headers,
+            body: JSON.stringify(data),
+        });
+        return handleResponse(response);
+    },
+
     async getUserDetail(id) {
         const headers = await getAuthHeaders();
         const response = await fetch(`${API_URL}/api/admin/users/${id}`, {
@@ -159,6 +169,25 @@ export const adminApi = {
         return handleResponse(response);
     },
 
+    async updateVehicle(id, data) {
+        const headers = await getAuthHeaders();
+        const response = await fetch(`${API_URL}/api/admin/vehicles/${id}`, {
+            method: "PUT",
+            headers,
+            body: JSON.stringify(data),
+        });
+        return handleResponse(response);
+    },
+
+    async deleteVehicle(id) {
+        const headers = await getAuthHeaders();
+        const response = await fetch(`${API_URL}/api/admin/vehicles/${id}`, {
+            method: "DELETE",
+            headers,
+        });
+        return handleResponse(response);
+    },
+
     // ----------------------------------------------------
     // BOOKINGS
     // ----------------------------------------------------
@@ -176,6 +205,15 @@ export const adminApi = {
             method: "PUT",
             headers,
             body: JSON.stringify({ status, catatan_admin }),
+        });
+        return handleResponse(response);
+    },
+
+    async deleteBooking(id) {
+        const headers = await getAuthHeaders();
+        const response = await fetch(`${API_URL}/api/admin/bookings/${id}`, {
+            method: "DELETE",
+            headers,
         });
         return handleResponse(response);
     },

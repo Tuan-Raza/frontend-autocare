@@ -119,60 +119,40 @@ export default function AdminDashboardScreen() {
                     <View style={styles.card}>
                         <Text style={styles.cardTitle}>Status Booking Servis</Text>
                         <View style={styles.statusRow}>
-                            <TouchableOpacity
-                                style={styles.statusBox}
-                                onPress={() => router.push("/admin/bookings?status=menunggu")}
-                                activeOpacity={0.7}
-                            >
+                            <View style={styles.statusBox}>
                                 <Text style={[styles.statusCount, { color: "#D97706" }]}>
                                     {dashboardData?.bookingStatus?.menunggu || 0}
                                 </Text>
                                 <Text style={styles.statusLabel}>Menunggu</Text>
-                            </TouchableOpacity>
+                            </View>
 
-                            <TouchableOpacity
-                                style={styles.statusBox}
-                                onPress={() => router.push("/admin/bookings?status=dikonfirmasi")}
-                                activeOpacity={0.7}
-                            >
+                            <View style={styles.statusBox}>
                                 <Text style={[styles.statusCount, { color: "#2563EB" }]}>
                                     {dashboardData?.bookingStatus?.dikonfirmasi || 0}
                                 </Text>
                                 <Text style={styles.statusLabel}>Dikonfirmasi</Text>
-                            </TouchableOpacity>
+                            </View>
 
-                            <TouchableOpacity
-                                style={styles.statusBox}
-                                onPress={() => router.push("/admin/bookings?status=diproses")}
-                                activeOpacity={0.7}
-                            >
+                            <View style={styles.statusBox}>
                                 <Text style={[styles.statusCount, { color: "#7C3AED" }]}>
                                     {dashboardData?.bookingStatus?.diproses || 0}
                                 </Text>
                                 <Text style={styles.statusLabel}>Diproses</Text>
-                            </TouchableOpacity>
+                            </View>
 
-                            <TouchableOpacity
-                                style={styles.statusBox}
-                                onPress={() => router.push("/admin/bookings?status=selesai")}
-                                activeOpacity={0.7}
-                            >
+                            <View style={styles.statusBox}>
                                 <Text style={[styles.statusCount, { color: "#059669" }]}>
                                     {dashboardData?.bookingStatus?.selesai || 0}
                                 </Text>
                                 <Text style={styles.statusLabel}>Selesai</Text>
-                            </TouchableOpacity>
+                            </View>
 
-                            <TouchableOpacity
-                                style={styles.statusBox}
-                                onPress={() => router.push("/admin/bookings?status=dibatalkan")}
-                                activeOpacity={0.7}
-                            >
+                            <View style={styles.statusBox}>
                                 <Text style={[styles.statusCount, { color: "#DC2626" }]}>
                                     {dashboardData?.bookingStatus?.dibatalkan || 0}
                                 </Text>
                                 <Text style={styles.statusLabel}>Dibatalkan</Text>
-                            </TouchableOpacity>
+                            </View>
                         </View>
                     </View>
 
@@ -222,26 +202,25 @@ export default function AdminDashboardScreen() {
                     <View style={styles.card}>
                         <View style={styles.cardHeaderRow}>
                             <Text style={styles.cardTitle}>10 Booking Terbaru</Text>
-                            <TouchableOpacity
-                                onPress={() => router.push("/admin/bookings")}
-                                activeOpacity={0.7}
-                            >
-                                <Text style={styles.viewAllText}>Lihat Semua Booking →</Text>
-                            </TouchableOpacity>
                         </View>
 
                         {(!dashboardData?.recentBookings || dashboardData.recentBookings.length === 0) ? (
                             <Text style={styles.emptyText}>Belum ada data booking terbaru.</Text>
                         ) : (
-                            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                            <ScrollView
+                                horizontal
+                                showsHorizontalScrollIndicator={false}
+                                style={styles.tableScroll}
+                                contentContainerStyle={styles.tableScrollContent}
+                            >
                                 <View style={styles.table}>
                                     <View style={styles.tableHeader}>
-                                        <Text style={[styles.th, { width: 130 }]}>KODE</Text>
-                                        <Text style={[styles.th, { width: 140 }]}>PELANGGAN</Text>
-                                        <Text style={[styles.th, { width: 140 }]}>KENDARAAN</Text>
-                                        <Text style={[styles.th, { width: 110 }]}>TANGGAL</Text>
-                                        <Text style={[styles.th, { width: 120 }]}>BIAYA</Text>
-                                        <Text style={[styles.th, { width: 120 }]}>STATUS</Text>
+                                        <Text style={[styles.th, styles.colKode]}>KODE</Text>
+                                        <Text style={[styles.th, styles.colPelanggan]}>PELANGGAN</Text>
+                                        <Text style={[styles.th, styles.colKendaraan]}>KENDARAAN</Text>
+                                        <Text style={[styles.th, styles.colTanggal]}>TANGGAL</Text>
+                                        <Text style={[styles.th, styles.colBiaya]}>BIAYA</Text>
+                                        <Text style={[styles.th, styles.colStatus]}>STATUS</Text>
                                     </View>
                                     {dashboardData.recentBookings.map((b) => (
                                         <TouchableOpacity
@@ -250,10 +229,12 @@ export default function AdminDashboardScreen() {
                                             onPress={() => router.push("/admin/bookings")}
                                             activeOpacity={0.7}
                                         >
-                                            <Text style={[styles.td, styles.codeText, { width: 130 }]}>
-                                                #{b.kode_booking}
-                                            </Text>
-                                            <View style={{ width: 140 }}>
+                                            <View style={styles.colKode}>
+                                                <Text style={[styles.td, styles.codeText]} numberOfLines={1}>
+                                                    #{b.kode_booking}
+                                                </Text>
+                                            </View>
+                                            <View style={styles.colPelanggan}>
                                                 <Text style={styles.tdBold} numberOfLines={1}>
                                                     {b.nama_pelanggan || "Tamu"}
                                                 </Text>
@@ -261,7 +242,7 @@ export default function AdminDashboardScreen() {
                                                     {b.kontak_pelanggan || "-"}
                                                 </Text>
                                             </View>
-                                            <View style={{ width: 140 }}>
+                                            <View style={styles.colKendaraan}>
                                                 <Text style={styles.tdBold} numberOfLines={1}>
                                                     {b.merek} {b.model}
                                                 </Text>
@@ -269,13 +250,17 @@ export default function AdminDashboardScreen() {
                                                     {b.nomor_polisi}
                                                 </Text>
                                             </View>
-                                            <Text style={[styles.td, { width: 110 }]}>
-                                                {formatDate(b.tanggal_booking)}
-                                            </Text>
-                                            <Text style={[styles.tdBold, { width: 120, color: "#111827" }]}>
-                                                {formatCurrency(b.total_harga)}
-                                            </Text>
-                                            <View style={{ width: 120 }}>
+                                            <View style={styles.colTanggal}>
+                                                <Text style={styles.td} numberOfLines={1}>
+                                                    {formatDate(b.tanggal_booking)}
+                                                </Text>
+                                            </View>
+                                            <View style={styles.colBiaya}>
+                                                <Text style={[styles.tdBold, { color: "#111827" }]} numberOfLines={1}>
+                                                    {formatCurrency(b.total_harga)}
+                                                </Text>
+                                            </View>
+                                            <View style={styles.colStatus}>
                                                 <AdminStatusBadge status={b.status} type="booking" />
                                             </View>
                                         </TouchableOpacity>
@@ -390,6 +375,7 @@ const styles = StyleSheet.create({
         borderRadius: 8,
         padding: 14,
         alignItems: "center",
+        ...(Platform.OS === "web" ? { cursor: "default", userSelect: "none" } : {}),
     },
     statusCount: {
         fontFamily: "Poppins_800ExtraBold",
@@ -433,16 +419,24 @@ const styles = StyleSheet.create({
         fontWeight: "600",
         color: "#C8102E",
     },
+    tableScroll: {
+        width: "100%",
+    },
+    tableScrollContent: {
+        minWidth: "100%",
+    },
     table: {
-        minWidth: 760,
+        width: "100%",
+        minWidth: 720,
     },
     tableHeader: {
         flexDirection: "row",
+        alignItems: "center",
         paddingVertical: 10,
         borderBottomWidth: 1,
         borderBottomColor: "#E5E7EB",
         backgroundColor: "#F9FAFB",
-        paddingHorizontal: 8,
+        paddingHorizontal: 12,
     },
     th: {
         fontFamily: "Poppins_700Bold",
@@ -455,9 +449,38 @@ const styles = StyleSheet.create({
         flexDirection: "row",
         alignItems: "center",
         paddingVertical: 12,
-        paddingHorizontal: 8,
+        paddingHorizontal: 12,
         borderBottomWidth: 1,
         borderBottomColor: "#F3F4F6",
+    },
+    colKode: {
+        flex: 1.4,
+        minWidth: 120,
+        paddingRight: 8,
+    },
+    colPelanggan: {
+        flex: 2,
+        minWidth: 150,
+        paddingRight: 8,
+    },
+    colKendaraan: {
+        flex: 2,
+        minWidth: 150,
+        paddingRight: 8,
+    },
+    colTanggal: {
+        flex: 1.3,
+        minWidth: 110,
+        paddingRight: 8,
+    },
+    colBiaya: {
+        flex: 1.5,
+        minWidth: 120,
+        paddingRight: 8,
+    },
+    colStatus: {
+        flex: 1.3,
+        minWidth: 110,
     },
     td: {
         fontFamily: "Poppins_400Regular",

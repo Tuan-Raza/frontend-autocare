@@ -2,7 +2,6 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import React, { useCallback, useEffect, useState } from "react";
 import {
     ActivityIndicator,
-    Alert,
     Modal,
     Platform,
     RefreshControl,
@@ -13,6 +12,7 @@ import {
     TouchableOpacity,
     View,
 } from "react-native";
+import AdminConfirmModal from "../../components/admin/AdminConfirmModal";
 import AdminLayout from "../../components/admin/AdminLayout";
 import AdminStatusBadge from "../../components/admin/AdminStatusBadge";
 import { adminApi } from "../../services/adminApi";
@@ -32,6 +32,20 @@ export default function AdminServicesScreen() {
     const [formMinutes, setFormMinutes] = useState("60");
     const [formStatus, setFormStatus] = useState("aktif");
     const [saving, setSaving] = useState(false);
+    const [formError, setFormError] = useState("");
+
+    // Delete Modal State
+    const [deleteModalVisible, setDeleteModalVisible] = useState(false);
+    const [deleteTarget, setDeleteTarget] = useState(null);
+    const [deleting, setDeleting] = useState(false);
+
+    // Alert feedback banner
+    const [feedback, setFeedback] = useState(null); // { type: 'success' | 'error', message: '' }
+
+    const showFeedback = (type, message) => {
+        setFeedback({ type, message });
+        setTimeout(() => setFeedback(null), 4000);
+    };
 
     const loadServices = useCallback(async () => {
         try {
@@ -63,6 +77,7 @@ export default function AdminServicesScreen() {
         setFormPrice("");
         setFormMinutes("60");
         setFormStatus("aktif");
+        setFormError("");
         setModalVisible(true);
     };
 
@@ -73,12 +88,18 @@ export default function AdminServicesScreen() {
         setFormPrice(String(Math.round(svc.harga || 0)));
         setFormMinutes(String(svc.estimasi_menit || 60));
         setFormStatus(svc.status || "aktif");
+        setFormError("");
         setModalVisible(true);
     };
 
     const handleSaveService = async () => {
-        if (!formName.trim() || !formPrice.trim()) {
-            alert("Nama layanan dan harga wajib diisi");
+        setFormError("");
+        if (!formName.trim()) {
+            setFormError("Nama layanan wajib diisi");
+            return;
+        }
+        if (!formPrice.trim() || isNaN(Number(formPrice)) || Number(formPrice) <= 0) {
+            setFormError("Harga harus berupa nominal angka valid");
             return;
         }
 
@@ -93,39 +114,41 @@ export default function AdminServicesScreen() {
             };
 
             if (editingService) {
-                await adminApi.updateService(editingService.id, payload);
+                const res = await adminApi.updateService(editingService.id, payload);
+                showFeedback("success", res.message || "Layanan berhasil diperbarui!");
             } else {
-                await adminApi.createService(payload);
+                const res = await adminApi.createService(payload);
+                showFeedback("success", res.message || "Layanan baru berhasil ditambahkan!");
             }
 
             setModalVisible(false);
             loadServices();
         } catch (err) {
-            alert(err.message || "Gagal menyimpan layanan");
+            setFormError(err.message || "Gagal menyimpan layanan");
         } finally {
             setSaving(false);
         }
     };
 
-    const handleDelete = async (svc) => {
-        const confirmMsg = `Hapus atau nonaktifkan layanan "${svc.nama_layanan}"?`;
+    const handleDelete = (svc) => {
+        setDeleteTarget(svc);
+        setDeleteModalVisible(true);
+    };
 
-        const execute = async () => {
-            try {
-                await adminApi.deleteService(svc.id);
-                loadServices();
-            } catch (err) {
-                alert(err.message || "Gagal menghapus layanan");
-            }
-        };
-
-        if (Platform.OS === "web") {
-            if (window.confirm(confirmMsg)) execute();
-        } else {
-            Alert.alert("Konfirmasi", confirmMsg, [
-                { text: "Batal", style: "cancel" },
-                { text: "Ya, Hapus", style: "destructive", onPress: execute },
-            ]);
+    const confirmDeleteService = async () => {
+        if (!deleteTarget) return;
+        try {
+            setDeleting(true);
+            const res = await adminApi.deleteService(deleteTarget.id);
+            setDeleteModalVisible(false);
+            setDeleteTarget(null);
+            showFeedback("success", res.message || "Layanan berhasil diproses.");
+            loadServices();
+        } catch (err) {
+            showFeedback("error", err.message || "Gagal menghapus layanan");
+            setDeleteModalVisible(false);
+        } finally {
+            setDeleting(false);
         }
     };
 
@@ -150,6 +173,41 @@ export default function AdminServicesScreen() {
             refreshing={refreshing}
         >
             <View style={styles.container}>
+                {/* FEEDBACK BANNER */}
+                {feedback ? (
+                    <View
+                        style={[
+                            styles.feedbackBanner,
+                            feedback.type === "success"
+                                ? styles.feedbackSuccess
+                                : styles.feedbackError,
+                        ]}
+                    >
+                        <Ionicons
+                            name={
+                                feedback.type === "success"
+                                    ? "checkmark-circle"
+                                    : "alert-circle"
+                            }
+                            size={18}
+                            color={feedback.type === "success" ? "#065F46" : "#991B1B"}
+                        />
+                        <Text
+                            style={[
+                                styles.feedbackText,
+                                {
+                                    color:
+                                        feedback.type === "success"
+                                            ? "#065F46"
+                                            : "#991B1B",
+                                },
+                            ]}
+                        >
+                            {feedback.message}
+                        </Text>
+                    </View>
+                ) : null}
+
                 {/* TOP BAR WITH ADD BUTTON */}
                 <View style={styles.topBar}>
                     <View style={styles.searchWrapper}>
@@ -272,6 +330,13 @@ export default function AdminServicesScreen() {
                         </View>
 
                         <View style={styles.modalBody}>
+                            {formError ? (
+                                <View style={styles.formErrorBanner}>
+                                    <Ionicons name="alert-circle" size={16} color="#DC2626" />
+                                    <Text style={styles.formErrorText}>{formError}</Text>
+                                </View>
+                            ) : null}
+
                             <View style={styles.formGroup}>
                                 <Text style={styles.formLabel}>Nama Layanan</Text>
                                 <TextInput
@@ -381,11 +446,69 @@ export default function AdminServicesScreen() {
                     </View>
                 </View>
             </Modal>
+            {/* DELETE CONFIRMATION MODAL */}
+            <AdminConfirmModal
+                visible={deleteModalVisible}
+                title="Konfirmasi Hapus Layanan"
+                message={`Apakah Anda yakin ingin menghapus atau menonaktifkan paket layanan "${deleteTarget?.nama_layanan}"?`}
+                confirmText="Ya, Hapus"
+                cancelText="Batal"
+                confirmColor="#C8102E"
+                icon="trash-outline"
+                iconColor="#DC2626"
+                iconBg="#FEE2E2"
+                loading={deleting}
+                onCancel={() => !deleting && setDeleteModalVisible(false)}
+                onConfirm={confirmDeleteService}
+            />
         </AdminLayout>
     );
 }
 
 const styles = StyleSheet.create({
+    feedbackBanner: {
+        flexDirection: "row",
+        alignItems: "center",
+        paddingHorizontal: 16,
+        paddingVertical: 12,
+        borderRadius: 10,
+        marginBottom: 16,
+        gap: 10,
+        borderWidth: 1,
+    },
+    feedbackSuccess: {
+        backgroundColor: "#ECFDF5",
+        borderColor: "#A7F3D0",
+    },
+    feedbackError: {
+        backgroundColor: "#FEF2F2",
+        borderColor: "#FECACA",
+    },
+    feedbackText: {
+        fontFamily: "Poppins_500Medium",
+        fontSize: 13,
+        fontWeight: "500",
+        flex: 1,
+    },
+    formErrorBanner: {
+        flexDirection: "row",
+        alignItems: "center",
+        backgroundColor: "#FEF2F2",
+        borderColor: "#FECACA",
+        borderWidth: 1,
+        paddingHorizontal: 12,
+        paddingVertical: 8,
+        borderRadius: 8,
+        marginBottom: 14,
+        gap: 6,
+    },
+    formErrorText: {
+        fontFamily: "Poppins_500Medium",
+        fontSize: 12,
+        fontWeight: "500",
+        color: "#DC2626",
+        flex: 1,
+    },
     container: {
         flex: 1,
         padding: 20,

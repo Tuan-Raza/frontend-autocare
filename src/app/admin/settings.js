@@ -25,6 +25,7 @@ export default function AdminSettingsScreen() {
     const [workshopName, setWorkshopName] = useState("");
     const [workshopAddress, setWorkshopAddress] = useState("");
     const [successMessage, setSuccessMessage] = useState("");
+    const [errorMessage, setErrorMessage] = useState("");
 
     const loadSettings = useCallback(async () => {
         try {
@@ -56,6 +57,7 @@ export default function AdminSettingsScreen() {
         try {
             setSaving(true);
             setSuccessMessage("");
+            setErrorMessage("");
             const res = await adminApi.updateSettings({
                 nama_admin: adminName.trim(),
                 kontak_admin: adminPhone.trim(),
@@ -67,10 +69,12 @@ export default function AdminSettingsScreen() {
                 setSuccessMessage("Pengaturan sistem berhasil disimpan!");
                 setTimeout(() => setSuccessMessage(""), 4000);
             } else {
-                alert(res.message || "Gagal menyimpan pengaturan");
+                setErrorMessage(res.message || "Gagal menyimpan pengaturan");
+                setTimeout(() => setErrorMessage(""), 4000);
             }
         } catch (err) {
-            alert(err.message || "Terjadi kesalahan saat menyimpan");
+            setErrorMessage(err.message || "Terjadi kesalahan saat menyimpan");
+            setTimeout(() => setErrorMessage(""), 4000);
         } finally {
             setSaving(false);
         }
@@ -100,6 +104,13 @@ export default function AdminSettingsScreen() {
                             <View style={styles.successAlert}>
                                 <Ionicons name="checkmark-circle" size={18} color="#065F46" />
                                 <Text style={styles.successText}>{successMessage}</Text>
+                            </View>
+                        ) : null}
+
+                        {errorMessage ? (
+                            <View style={styles.errorAlert}>
+                                <Ionicons name="alert-circle" size={18} color="#991B1B" />
+                                <Text style={styles.errorText}>{errorMessage}</Text>
                             </View>
                         ) : null}
 
@@ -209,6 +220,23 @@ const styles = StyleSheet.create({
     successText: {
         fontFamily: "Poppins_600SemiBold",
         color: "#065F46",
+        fontSize: 13,
+        fontWeight: "600",
+        marginLeft: 8,
+    },
+    errorAlert: {
+        flexDirection: "row",
+        alignItems: "center",
+        backgroundColor: "#FEF2F2",
+        borderWidth: 1,
+        borderColor: "#FECACA",
+        padding: 12,
+        borderRadius: 8,
+        marginBottom: 16,
+    },
+    errorText: {
+        fontFamily: "Poppins_600SemiBold",
+        color: "#991B1B",
         fontSize: 13,
         fontWeight: "600",
         marginLeft: 8,

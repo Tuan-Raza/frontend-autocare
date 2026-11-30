@@ -70,7 +70,7 @@ const MENU_ITEMS = [
     },
 ];
 
-export default function AdminSidebar({ adminUser, onClose }) {
+export default function AdminSidebar({ adminUser, onClose, onLogout }) {
     const pathname = usePathname();
 
     const handleNavigation = (path) => {
@@ -80,25 +80,10 @@ export default function AdminSidebar({ adminUser, onClose }) {
         }
     };
 
-    const handleLogout = async () => {
-        const doLogout = async () => {
-            await adminApi.logout();
-            router.replace("/login");
-        };
-
-        if (Platform.OS === "web") {
-            if (window.confirm("Apakah Anda yakin ingin keluar dari Admin Panel?")) {
-                await doLogout();
-            }
-        } else {
-            Alert.alert("Konfirmasi Logout", "Apakah Anda yakin ingin keluar?", [
-                { text: "Batal", style: "cancel" },
-                {
-                    text: "Keluar",
-                    style: "destructive",
-                    onPress: doLogout,
-                },
-            ]);
+    const handleLogout = () => {
+        if (onClose) onClose();
+        if (onLogout) {
+            onLogout();
         }
     };
 

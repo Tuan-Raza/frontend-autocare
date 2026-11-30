@@ -2,7 +2,6 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import React, { useCallback, useEffect, useState } from "react";
 import {
     ActivityIndicator,
-    Alert,
     Modal,
     Platform,
     RefreshControl,
@@ -13,6 +12,7 @@ import {
     TouchableOpacity,
     View,
 } from "react-native";
+import AdminConfirmModal from "../../components/admin/AdminConfirmModal";
 import AdminLayout from "../../components/admin/AdminLayout";
 import AdminStatusBadge from "../../components/admin/AdminStatusBadge";
 import { adminApi } from "../../services/adminApi";
@@ -26,15 +26,40 @@ export default function AdminUsersScreen() {
     // Modal states
     const [selectedUser, setSelectedUser] = useState(null);
     const [detailLoading, setDetailLoading] = useState(false);
-    const [editModalVisible, setEditModalVisible] = useState(false);
     const [detailModalVisible, setDetailModalVisible] = useState(false);
 
     // Edit form states
+    const [editModalVisible, setEditModalVisible] = useState(false);
     const [editName, setEditName] = useState("");
     const [editEmail, setEditEmail] = useState("");
     const [editPhone, setEditPhone] = useState("");
     const [editStatus, setEditStatus] = useState("aktif");
     const [saving, setSaving] = useState(false);
+    const [editError, setEditError] = useState("");
+
+    // Add form states (CREATE)
+    const [addModalVisible, setAddModalVisible] = useState(false);
+    const [addName, setAddName] = useState("");
+    const [addEmail, setAddEmail] = useState("");
+    const [addPhone, setAddPhone] = useState("");
+    const [addPassword, setAddPassword] = useState("");
+    const [addRole, setAddRole] = useState("user");
+    const [addStatus, setAddStatus] = useState("aktif");
+    const [adding, setAdding] = useState(false);
+    const [addError, setAddError] = useState("");
+
+    // Status Toggle Modal
+    const [statusModalVisible, setStatusModalVisible] = useState(false);
+    const [statusTargetUser, setStatusTargetUser] = useState(null);
+    const [statusChanging, setStatusChanging] = useState(false);
+
+    // Feedback banner
+    const [feedback, setFeedback] = useState(null); // { type, message }
+
+    const showFeedback = (type, message) => {
+        setFeedback({ type, message });
+        setTimeout(() => setFeedback(null), 4000);
+    };
 
     const loadUsers = useCallback(async () => {
         try {
@@ -80,18 +105,75 @@ export default function AdminUsersScreen() {
         }
     };
 
+    const openAddModal = () => {
+        setAddName("");
+        setAddEmail("");
+        setAddPhone("");
+        setAddPassword("");
+        setAddRole("user");
+        setAddStatus("aktif");
+        setAddError("");
+        setAddModalVisible(true);
+    };
+
+    const handleCreateUser = async () => {
+        setAddError("");
+        if (!addName.trim()) {
+            setAddError("Nama lengkap wajib diisi");
+            return;
+        }
+        if (!addEmail.trim() || !addEmail.includes("@")) {
+            setAddError("Email tidak valid");
+            return;
+        }
+        if (!addPassword || addPassword.length < 6) {
+            setAddError("Password minimal 6 karakter");
+            return;
+        }
+
+        try {
+            setAdding(true);
+            const res = await adminApi.createUser({
+                nama: addName.trim(),
+                email: addEmail.trim(),
+                password: addPassword,
+                no_hp: addPhone.trim(),
+                role: addRole,
+                status: addStatus,
+            });
+
+            if (res.success) {
+                setAddModalVisible(false);
+                showFeedback("success", res.message || "Pelanggan baru berhasil ditambahkan!");
+                loadUsers();
+            } else {
+                setAddError(res.message || "Gagal menambahkan pelanggan");
+            }
+        } catch (err) {
+            setAddError(err.message || "Gagal menambahkan pelanggan");
+        } finally {
+            setAdding(false);
+        }
+    };
+
     const openEditModal = (user) => {
         setSelectedUser(user);
         setEditName(user.nama || user.nama_lengkap || "");
         setEditEmail(user.email || "");
         setEditPhone(user.no_hp || user.kontak || "");
         setEditStatus(user.status || "aktif");
+        setEditError("");
         setEditModalVisible(true);
     };
 
     const handleSaveUser = async () => {
-        if (!editName.trim() || !editEmail.trim()) {
-            alert("Nama dan email tidak boleh kosong");
+        setEditError("");
+        if (!editName.trim()) {
+            setEditError("Nama lengkap tidak boleh kosong");
+            return;
+        }
+        if (!editEmail.trim() || !editEmail.includes("@")) {
+            setEditError("Email tidak valid");
             return;
         }
 
@@ -105,41 +187,45 @@ export default function AdminUsersScreen() {
             });
             if (res.success) {
                 setEditModalVisible(false);
+                showFeedback("success", "Perubahan data pelanggan berhasil disimpan!");
                 loadUsers();
             } else {
-                alert(res.message || "Gagal menyimpan perubahan");
+                setEditError(res.message || "Gagal menyimpan perubahan");
             }
         } catch (err) {
-            alert(err.message || "Gagal menyimpan data");
+            setEditError(err.message || "Gagal menyimpan data");
         } finally {
             setSaving(false);
         }
     };
 
-    const handleToggleStatus = async (user) => {
-        const actionLabel = user.status === "aktif" ? "menonaktifkan" : "mengaktifkan";
-        const confirmMsg = `Apakah Anda yakin ingin ${actionLabel} akun pengguna ${user.nama}?`;
+    const handleToggleStatus = (user) => {
+        setStatusTargetUser(user);
+        setStatusModalVisible(true);
+    };
 
-        const execute = async () => {
-            try {
-                if (user.status === "aktif") {
-                    await adminApi.deleteUser(user.id);
-                } else {
-                    await adminApi.updateUser(user.id, { status: "aktif" });
-                }
-                loadUsers();
-            } catch (err) {
-                alert(err.message || "Gagal mengubah status pengguna");
+    const confirmToggleStatus = async () => {
+        if (!statusTargetUser) return;
+        try {
+            setStatusChanging(true);
+            const isAktif = statusTargetUser.status === "aktif";
+            if (isAktif) {
+                await adminApi.deleteUser(statusTargetUser.id);
+            } else {
+                await adminApi.updateUser(statusTargetUser.id, { status: "aktif" });
             }
-        };
-
-        if (Platform.OS === "web") {
-            if (window.confirm(confirmMsg)) execute();
-        } else {
-            Alert.alert("Konfirmasi", confirmMsg, [
-                { text: "Batal", style: "cancel" },
-                { text: "Ya, Lanjutkan", onPress: execute },
-            ]);
+            setStatusModalVisible(false);
+            setStatusTargetUser(null);
+            showFeedback(
+                "success",
+                `Status akun ${statusTargetUser.nama} berhasil ${isAktif ? "dinonaktifkan" : "diaktifkan"}!`
+            );
+            loadUsers();
+        } catch (err) {
+            showFeedback("error", err.message || "Gagal mengubah status pengguna");
+            setStatusModalVisible(false);
+        } finally {
+            setStatusChanging(false);
         }
     };
 
@@ -160,6 +246,41 @@ export default function AdminUsersScreen() {
             refreshing={refreshing}
         >
             <View style={styles.container}>
+                {/* FEEDBACK BANNER */}
+                {feedback ? (
+                    <View
+                        style={[
+                            styles.feedbackBanner,
+                            feedback.type === "success"
+                                ? styles.feedbackSuccess
+                                : styles.feedbackError,
+                        ]}
+                    >
+                        <Ionicons
+                            name={
+                                feedback.type === "success"
+                                    ? "checkmark-circle"
+                                    : "alert-circle"
+                            }
+                            size={18}
+                            color={feedback.type === "success" ? "#065F46" : "#991B1B"}
+                        />
+                        <Text
+                            style={[
+                                styles.feedbackText,
+                                {
+                                    color:
+                                        feedback.type === "success"
+                                            ? "#065F46"
+                                            : "#991B1B",
+                                },
+                            ]}
+                        >
+                            {feedback.message}
+                        </Text>
+                    </View>
+                ) : null}
+
                 {/* SEARCH & FILTERS HEADER */}
                 <View style={styles.topBar}>
                     <View style={styles.searchWrapper}>
@@ -177,8 +298,18 @@ export default function AdminUsersScreen() {
                             </TouchableOpacity>
                         ) : null}
                     </View>
-                    <View style={styles.countBadge}>
-                        <Text style={styles.countBadgeText}>{users.length} Pelanggan</Text>
+                    <View style={styles.headerActions}>
+                        <TouchableOpacity
+                            style={styles.addBtn}
+                            onPress={openAddModal}
+                            activeOpacity={0.8}
+                        >
+                            <Ionicons name="person-add-outline" size={18} color="#FFFFFF" />
+                            <Text style={styles.addBtnText}>Tambah Pelanggan</Text>
+                        </TouchableOpacity>
+                        <View style={styles.countBadge}>
+                            <Text style={styles.countBadgeText}>{users.length} Pelanggan</Text>
+                        </View>
                     </View>
                 </View>
 
@@ -377,6 +508,13 @@ export default function AdminUsersScreen() {
                             </TouchableOpacity>
                         </View>
                         <View style={styles.modalBody}>
+                            {editError ? (
+                                <View style={styles.formErrorBanner}>
+                                    <Ionicons name="alert-circle" size={16} color="#DC2626" />
+                                    <Text style={styles.formErrorText}>{editError}</Text>
+                                </View>
+                            ) : null}
+
                             <View style={styles.formGroup}>
                                 <Text style={styles.formLabel}>Nama Pelanggan</Text>
                                 <TextInput
@@ -462,11 +600,258 @@ export default function AdminUsersScreen() {
                     </View>
                 </View>
             </Modal>
+            {/* ADD USER MODAL (CREATE) */}
+            <Modal
+                visible={addModalVisible}
+                transparent={true}
+                animationType="fade"
+                onRequestClose={() => setAddModalVisible(false)}
+            >
+                <View style={styles.modalOverlay}>
+                    <View style={styles.modalCard}>
+                        <View style={styles.modalHeader}>
+                            <Text style={styles.modalTitle}>Tambah Pelanggan Baru</Text>
+                            <TouchableOpacity onPress={() => setAddModalVisible(false)}>
+                                <Ionicons name="close" size={22} color="#6B7280" />
+                            </TouchableOpacity>
+                        </View>
+                        <ScrollView style={{ maxHeight: 420 }}>
+                            <View style={styles.modalBody}>
+                                {addError ? (
+                                    <View style={styles.formErrorBanner}>
+                                        <Ionicons name="alert-circle" size={16} color="#DC2626" />
+                                        <Text style={styles.formErrorText}>{addError}</Text>
+                                    </View>
+                                ) : null}
+
+                                <View style={styles.formGroup}>
+                                    <Text style={styles.formLabel}>Nama Lengkap *</Text>
+                                    <TextInput
+                                        style={styles.formInput}
+                                        placeholder="Contoh: Budi Santoso"
+                                        placeholderTextColor="#9CA3AF"
+                                        value={addName}
+                                        onChangeText={setAddName}
+                                    />
+                                </View>
+                                <View style={styles.formGroup}>
+                                    <Text style={styles.formLabel}>Email *</Text>
+                                    <TextInput
+                                        style={styles.formInput}
+                                        placeholder="budi@example.com"
+                                        placeholderTextColor="#9CA3AF"
+                                        value={addEmail}
+                                        onChangeText={setAddEmail}
+                                        keyboardType="email-address"
+                                        autoCapitalize="none"
+                                    />
+                                </View>
+                                <View style={styles.formGroup}>
+                                    <Text style={styles.formLabel}>Password Akun *</Text>
+                                    <TextInput
+                                        style={styles.formInput}
+                                        placeholder="Minimal 6 karakter"
+                                        placeholderTextColor="#9CA3AF"
+                                        secureTextEntry
+                                        value={addPassword}
+                                        onChangeText={setAddPassword}
+                                    />
+                                </View>
+                                <View style={styles.formGroup}>
+                                    <Text style={styles.formLabel}>Nomor Handphone / WhatsApp</Text>
+                                    <TextInput
+                                        style={styles.formInput}
+                                        placeholder="08123456789"
+                                        placeholderTextColor="#9CA3AF"
+                                        keyboardType="phone-pad"
+                                        value={addPhone}
+                                        onChangeText={setAddPhone}
+                                    />
+                                </View>
+                                <View style={styles.formGroup}>
+                                    <Text style={styles.formLabel}>Peran (Role)</Text>
+                                    <View style={styles.statusSelectRow}>
+                                        <TouchableOpacity
+                                            style={[
+                                                styles.statusOption,
+                                                addRole === "user" && styles.statusOptionActive,
+                                            ]}
+                                            onPress={() => setAddRole("user")}
+                                        >
+                                            <Text
+                                                style={[
+                                                    styles.statusOptionText,
+                                                    addRole === "user" && styles.statusOptionTextActive,
+                                                ]}
+                                            >
+                                                Pelanggan
+                                            </Text>
+                                        </TouchableOpacity>
+                                        <TouchableOpacity
+                                            style={[
+                                                styles.statusOption,
+                                                addRole === "admin" && styles.statusOptionActive,
+                                            ]}
+                                            onPress={() => setAddRole("admin")}
+                                        >
+                                            <Text
+                                                style={[
+                                                    styles.statusOptionText,
+                                                    addRole === "admin" && styles.statusOptionTextActive,
+                                                ]}
+                                            >
+                                                Admin
+                                            </Text>
+                                        </TouchableOpacity>
+                                    </View>
+                                </View>
+                                <View style={styles.formGroup}>
+                                    <Text style={styles.formLabel}>Status Akun</Text>
+                                    <View style={styles.statusSelectRow}>
+                                        <TouchableOpacity
+                                            style={[
+                                                styles.statusOption,
+                                                addStatus === "aktif" && styles.statusOptionActive,
+                                            ]}
+                                            onPress={() => setAddStatus("aktif")}
+                                        >
+                                            <Text
+                                                style={[
+                                                    styles.statusOptionText,
+                                                    addStatus === "aktif" && styles.statusOptionTextActive,
+                                                ]}
+                                            >
+                                                Aktif
+                                            </Text>
+                                        </TouchableOpacity>
+                                        <TouchableOpacity
+                                            style={[
+                                                styles.statusOption,
+                                                addStatus === "nonaktif" && styles.statusOptionActive,
+                                            ]}
+                                            onPress={() => setAddStatus("nonaktif")}
+                                        >
+                                            <Text
+                                                style={[
+                                                    styles.statusOptionText,
+                                                    addStatus === "nonaktif" && styles.statusOptionTextActive,
+                                                ]}
+                                            >
+                                                Nonaktif
+                                            </Text>
+                                        </TouchableOpacity>
+                                    </View>
+                                </View>
+                            </View>
+                        </ScrollView>
+                        <View style={styles.modalFooter}>
+                            <TouchableOpacity
+                                style={styles.cancelBtn}
+                                onPress={() => setAddModalVisible(false)}
+                            >
+                                <Text style={styles.cancelBtnText}>Batal</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                                style={styles.saveBtn}
+                                onPress={handleCreateUser}
+                                disabled={adding}
+                            >
+                                {adding ? (
+                                    <ActivityIndicator size="small" color="#FFFFFF" />
+                                ) : (
+                                    <Text style={styles.saveBtnText}>Simpan Pengguna</Text>
+                                )}
+                            </TouchableOpacity>
+                        </View>
+                    </View>
+                </View>
+            </Modal>
+
+            {/* STATUS TOGGLE CONFIRMATION MODAL */}
+            <AdminConfirmModal
+                visible={statusModalVisible}
+                title="Konfirmasi Status Akun"
+                message={`Apakah Anda yakin ingin ${
+                    statusTargetUser?.status === "aktif" ? "menonaktifkan" : "mengaktifkan kembali"
+                } akun pengguna "${statusTargetUser?.nama}"?`}
+                confirmText={statusTargetUser?.status === "aktif" ? "Ya, Nonaktifkan" : "Ya, Aktifkan"}
+                cancelText="Batal"
+                confirmColor={statusTargetUser?.status === "aktif" ? "#DC2626" : "#059669"}
+                icon={statusTargetUser?.status === "aktif" ? "person-remove-outline" : "person-add-outline"}
+                iconColor={statusTargetUser?.status === "aktif" ? "#DC2626" : "#059669"}
+                iconBg={statusTargetUser?.status === "aktif" ? "#FEE2E2" : "#ECFDF5"}
+                loading={statusChanging}
+                onCancel={() => !statusChanging && setStatusModalVisible(false)}
+                onConfirm={confirmToggleStatus}
+            />
         </AdminLayout>
     );
 }
 
 const styles = StyleSheet.create({
+    feedbackBanner: {
+        flexDirection: "row",
+        alignItems: "center",
+        paddingHorizontal: 16,
+        paddingVertical: 12,
+        borderRadius: 10,
+        marginBottom: 16,
+        gap: 10,
+        borderWidth: 1,
+    },
+    feedbackSuccess: {
+        backgroundColor: "#ECFDF5",
+        borderColor: "#A7F3D0",
+    },
+    feedbackError: {
+        backgroundColor: "#FEF2F2",
+        borderColor: "#FECACA",
+    },
+    feedbackText: {
+        fontFamily: "Poppins_500Medium",
+        fontSize: 13,
+        fontWeight: "500",
+        flex: 1,
+    },
+    formErrorBanner: {
+        flexDirection: "row",
+        alignItems: "center",
+        backgroundColor: "#FEF2F2",
+        borderColor: "#FECACA",
+        borderWidth: 1,
+        paddingHorizontal: 12,
+        paddingVertical: 8,
+        borderRadius: 8,
+        marginBottom: 14,
+        gap: 6,
+    },
+    formErrorText: {
+        fontFamily: "Poppins_500Medium",
+        fontSize: 12,
+        fontWeight: "500",
+        color: "#DC2626",
+        flex: 1,
+    },
+    headerActions: {
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 10,
+    },
+    addBtn: {
+        flexDirection: "row",
+        alignItems: "center",
+        backgroundColor: "#C8102E",
+        paddingHorizontal: 14,
+        paddingVertical: 10,
+        borderRadius: 8,
+        gap: 6,
+    },
+    addBtnText: {
+        fontFamily: "Poppins_600SemiBold",
+        color: "#FFFFFF",
+        fontSize: 13,
+        fontWeight: "600",
+    },
     container: {
         flex: 1,
         padding: 20,
