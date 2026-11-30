@@ -226,16 +226,21 @@ export default function AdminVehiclesScreen() {
                         }
                     >
                         <View style={styles.card}>
-                            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                            <ScrollView
+                                horizontal
+                                showsHorizontalScrollIndicator={false}
+                                style={styles.tableScroll}
+                                contentContainerStyle={styles.tableScrollContent}
+                            >
                                 <View style={styles.table}>
                                     <View style={styles.tableHeader}>
-                                        <Text style={[styles.th, { width: 140 }]}>PLAT NOMOR</Text>
-                                        <Text style={[styles.th, { width: 180 }]}>KENDARAAN</Text>
-                                        <Text style={[styles.th, { width: 160 }]}>PEMILIK</Text>
-                                        <Text style={[styles.th, { width: 100 }]}>KILOMETER</Text>
-                                        <Text style={[styles.th, { width: 100 }]}>TOTAL SERVIS</Text>
-                                        <Text style={[styles.th, { width: 110 }]}>TERDAFTAR</Text>
-                                        <Text style={[styles.th, { width: 110, textAlign: "center" }]}>
+                                        <Text style={[styles.th, styles.colPlat]}>PLAT NOMOR</Text>
+                                        <Text style={[styles.th, styles.colKendaraan]}>KENDARAAN</Text>
+                                        <Text style={[styles.th, styles.colPemilik]}>PEMILIK</Text>
+                                        <Text style={[styles.th, styles.colKm]}>KILOMETER</Text>
+                                        <Text style={[styles.th, styles.colServis]}>TOTAL SERVIS</Text>
+                                        <Text style={[styles.th, styles.colTerdaftar]}>TERDAFTAR</Text>
+                                        <Text style={[styles.th, styles.colAksi, { textAlign: "center" }]}>
                                             AKSI
                                         </Text>
                                     </View>
@@ -245,12 +250,12 @@ export default function AdminVehiclesScreen() {
                                     ) : (
                                         vehicles.map((v) => (
                                              <View key={v.id} style={styles.tableRow}>
-                                                <View style={{ width: 140 }}>
+                                                <View style={styles.colPlat}>
                                                     <View style={styles.plateBadge}>
                                                         <Text style={styles.plateText}>{v.nomor_polisi}</Text>
                                                     </View>
                                                 </View>
-                                                <View style={{ width: 180 }}>
+                                                <View style={styles.colKendaraan}>
                                                     <Text style={styles.vehicleName} numberOfLines={1}>
                                                         {v.merek} {v.model}
                                                     </Text>
@@ -258,7 +263,7 @@ export default function AdminVehiclesScreen() {
                                                         Tahun {v.tahun || "-"}
                                                     </Text>
                                                 </View>
-                                                <View style={{ width: 160 }}>
+                                                <View style={styles.colPemilik}>
                                                     <Text style={styles.ownerName} numberOfLines={1}>
                                                         {v.nama_pemilik || "-"}
                                                     </Text>
@@ -266,16 +271,16 @@ export default function AdminVehiclesScreen() {
                                                         {v.kontak_pemilik || v.email_pemilik || "-"}
                                                     </Text>
                                                 </View>
-                                                <Text style={[styles.td, { width: 100 }]}>
+                                                <Text style={[styles.td, styles.colKm]}>
                                                     {v.kilometer ? `${Number(v.kilometer).toLocaleString("id-ID")} KM` : "-"}
                                                 </Text>
-                                                <Text style={[styles.tdCenter, { width: 100 }]}>
+                                                <Text style={[styles.tdCenter, styles.colServis]}>
                                                     {v.total_servis || 0} kali
                                                 </Text>
-                                                <Text style={[styles.td, { width: 110 }]}>
+                                                <Text style={[styles.td, styles.colTerdaftar]}>
                                                     {formatDate(v.created_at)}
                                                 </Text>
-                                                <View style={[styles.actionCell, { width: 110 }]}>
+                                                <View style={[styles.actionCell, styles.colAksi]}>
                                                     <TouchableOpacity
                                                         style={styles.iconBtn}
                                                         onPress={() => setSelectedVehicle(v)}
@@ -596,6 +601,9 @@ const styles = StyleSheet.create({
     container: {
         flex: 1,
         padding: 20,
+        width: "100%",
+        minWidth: 0,
+        boxSizing: "border-box",
     },
     topBar: {
         flexDirection: "row",
@@ -636,9 +644,12 @@ const styles = StyleSheet.create({
     },
     scrollArea: {
         flex: 1,
+        width: "100%",
     },
     scrollContent: {
         paddingBottom: 24,
+        width: "100%",
+        flexGrow: 1,
     },
     centerContainer: {
         flex: 1,
@@ -651,17 +662,30 @@ const styles = StyleSheet.create({
         borderWidth: 1,
         borderColor: "#E5E7EB",
         overflow: "hidden",
+        width: "100%",
+        boxSizing: "border-box",
+    },
+    tableScroll: {
+        width: "100%",
+    },
+    tableScrollContent: {
+        minWidth: "100%",
+        flexGrow: 1,
     },
     table: {
-        minWidth: 870,
+        width: "100%",
+        minWidth: 860,
     },
     tableHeader: {
         flexDirection: "row",
+        alignItems: "center",
+        width: "100%",
         backgroundColor: "#F9FAFB",
         paddingVertical: 12,
         paddingHorizontal: 16,
         borderBottomWidth: 1,
         borderBottomColor: "#E5E7EB",
+        boxSizing: "border-box",
     },
     th: {
         fontFamily: "Poppins_700Bold",
@@ -673,10 +697,47 @@ const styles = StyleSheet.create({
     tableRow: {
         flexDirection: "row",
         alignItems: "center",
+        width: "100%",
         paddingVertical: 12,
         paddingHorizontal: 16,
         borderBottomWidth: 1,
         borderBottomColor: "#F3F4F6",
+        boxSizing: "border-box",
+    },
+    colPlat: {
+        flex: 1.3,
+        minWidth: 135,
+        paddingRight: 10,
+    },
+    colKendaraan: {
+        flex: 1.8,
+        minWidth: 170,
+        paddingRight: 10,
+    },
+    colPemilik: {
+        flex: 1.6,
+        minWidth: 155,
+        paddingRight: 10,
+    },
+    colKm: {
+        flex: 1.1,
+        minWidth: 95,
+        paddingRight: 10,
+    },
+    colServis: {
+        flex: 1.1,
+        minWidth: 95,
+        paddingRight: 10,
+    },
+    colTerdaftar: {
+        flex: 1.2,
+        minWidth: 105,
+        paddingRight: 10,
+    },
+    colAksi: {
+        flex: 1.2,
+        minWidth: 105,
+        justifyContent: "center",
     },
     plateBadge: {
         backgroundColor: "#111827",

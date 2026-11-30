@@ -21,6 +21,7 @@ export default function AdminHeader({
 }) {
     const { width } = useWindowDimensions();
     const isMobile = width < 768;
+    const isSuperAdmin = adminUser?.role === "super_admin";
 
     return (
         <View style={[styles.headerContainer, isMobile && styles.headerContainerMobile]}>
@@ -100,7 +101,7 @@ export default function AdminHeader({
 
                     {/* ADMIN PROFILE AVATAR / BADGE */}
                     <View style={styles.profileBadge}>
-                        <View style={styles.headerAvatar}>
+                        <View style={[styles.headerAvatar, isSuperAdmin && styles.headerAvatarSuper]}>
                             <Text style={styles.headerAvatarText}>
                                 {(adminUser?.nama || "A").charAt(0).toUpperCase()}
                             </Text>
@@ -111,7 +112,18 @@ export default function AdminHeader({
                                 <Text style={styles.adminName} numberOfLines={1}>
                                     {adminUser?.nama || "Admin"}
                                 </Text>
-                                <Text style={styles.adminRole}>Administrator</Text>
+                                <View style={styles.headerRoleRow}>
+                                    <View style={[styles.headerRoleBadge, isSuperAdmin ? styles.headerRoleBadgeSuper : styles.headerRoleBadgeAdmin]}>
+                                        <Text style={[styles.headerRoleText, isSuperAdmin ? styles.headerRoleTextSuper : styles.headerRoleTextAdmin]}>
+                                            {isSuperAdmin ? "Super Admin" : "Admin"}
+                                        </Text>
+                                    </View>
+                                    {adminUser?.email ? (
+                                        <Text style={styles.headerEmail} numberOfLines={1}>
+                                            • {adminUser.email}
+                                        </Text>
+                                    ) : null}
+                                </View>
                             </View>
                         ) : null}
                     </View>
@@ -256,6 +268,10 @@ const styles = StyleSheet.create({
         shadowRadius: 4,
         elevation: 2,
     },
+    headerAvatarSuper: {
+        backgroundColor: "#7C3AED",
+        shadowColor: "#7C3AED",
+    },
     headerAvatarText: {
         fontFamily: "Poppins_700Bold",
         color: "#FFFFFF",
@@ -270,7 +286,45 @@ const styles = StyleSheet.create({
         fontSize: 13,
         fontWeight: "600",
         color: "#1F2937",
-        maxWidth: 140,
+        maxWidth: 180,
+    },
+    headerRoleRow: {
+        flexDirection: "row",
+        alignItems: "center",
+        marginTop: 1,
+    },
+    headerRoleBadge: {
+        paddingHorizontal: 6,
+        paddingVertical: 1,
+        borderRadius: 4,
+    },
+    headerRoleBadgeSuper: {
+        backgroundColor: "#F5F3FF",
+        borderWidth: 1,
+        borderColor: "#DDD6FE",
+    },
+    headerRoleBadgeAdmin: {
+        backgroundColor: "#EFF6FF",
+        borderWidth: 1,
+        borderColor: "#BFDBFE",
+    },
+    headerRoleText: {
+        fontFamily: "Poppins_700Bold",
+        fontSize: 10,
+        fontWeight: "700",
+    },
+    headerRoleTextSuper: {
+        color: "#7C3AED",
+    },
+    headerRoleTextAdmin: {
+        color: "#2563EB",
+    },
+    headerEmail: {
+        fontFamily: "Poppins_400Regular",
+        fontSize: 11,
+        color: "#6B7280",
+        marginLeft: 4,
+        maxWidth: 160,
     },
     adminRole: {
         fontFamily: "Poppins_400Regular",

@@ -73,14 +73,14 @@ export const adminApi = {
         if (rawAdmin) {
             try {
                 const parsed = JSON.parse(rawAdmin);
-                if (parsed && parsed.role === "admin") return parsed;
+                if (parsed && (parsed.role === "admin" || parsed.role === "super_admin")) return parsed;
             } catch (_) {}
         }
         const rawUser = await AsyncStorage.getItem("autocare_user");
         if (rawUser) {
             try {
                 const parsed = JSON.parse(rawUser);
-                if (parsed && parsed.role === "admin") return parsed;
+                if (parsed && (parsed.role === "admin" || parsed.role === "super_admin")) return parsed;
             } catch (_) {}
         }
         return null;
@@ -319,6 +319,65 @@ export const adminApi = {
             method: "PUT",
             headers,
             body: JSON.stringify(data),
+        });
+        return handleResponse(response);
+    },
+
+    // ----------------------------------------------------
+    // ADMIN MANAGEMENT (MULTI-ADMIN & SUPER ADMIN)
+    // ----------------------------------------------------
+    async getAdmins() {
+        const headers = await getAuthHeaders();
+        const response = await fetch(`${API_URL}/api/admin/admins`, {
+            method: "GET",
+            headers,
+        });
+        return handleResponse(response);
+    },
+
+    async createAdmin(data) {
+        const headers = await getAuthHeaders();
+        const response = await fetch(`${API_URL}/api/admin/admins`, {
+            method: "POST",
+            headers,
+            body: JSON.stringify(data),
+        });
+        return handleResponse(response);
+    },
+
+    async updateAdmin(id, data) {
+        const headers = await getAuthHeaders();
+        const response = await fetch(`${API_URL}/api/admin/admins/${id}`, {
+            method: "PUT",
+            headers,
+            body: JSON.stringify(data),
+        });
+        return handleResponse(response);
+    },
+
+    async toggleAdminStatus(id) {
+        const headers = await getAuthHeaders();
+        const response = await fetch(`${API_URL}/api/admin/admins/${id}/status`, {
+            method: "PATCH",
+            headers,
+        });
+        return handleResponse(response);
+    },
+
+    async deleteAdmin(id) {
+        const headers = await getAuthHeaders();
+        const response = await fetch(`${API_URL}/api/admin/admins/${id}`, {
+            method: "DELETE",
+            headers,
+        });
+        return handleResponse(response);
+    },
+
+    async getAuditLogs(limit = 50) {
+        const headers = await getAuthHeaders();
+        const response = await fetch(`${API_URL}/api/admin/audit-logs?limit=${limit}`, {
+            method: "GET",
+            headers,
         });
         return handleResponse(response);
     },

@@ -51,7 +51,7 @@ export default function AdminLayout({
         const checkAuth = async () => {
             try {
                 const stored = await adminApi.getStoredAdmin();
-                if (!stored || stored.role !== "admin") {
+                if (!stored || (stored.role !== "admin" && stored.role !== "super_admin")) {
                     router.replace("/login");
                     return;
                 }
@@ -65,7 +65,7 @@ export default function AdminLayout({
                     .getMe()
                     .then((res) => {
                         if (isMounted) {
-                            if (res && res.admin && res.admin.role === "admin") {
+                            if (res && res.admin && (res.admin.role === "admin" || res.admin.role === "super_admin")) {
                                 setAdminUser(res.admin);
                             } else {
                                 router.replace("/login");
@@ -186,10 +186,14 @@ const styles = StyleSheet.create({
         flex: 1,
         flexDirection: "column",
         backgroundColor: "#F9FAFB",
+        minWidth: 0,
+        width: "100%",
     },
     contentBody: {
         flex: 1,
         backgroundColor: "#F9FAFB",
+        minWidth: 0,
+        width: "100%",
     },
     drawerOverlay: {
         flex: 1,

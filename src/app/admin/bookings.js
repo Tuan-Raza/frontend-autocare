@@ -290,7 +290,12 @@ export default function AdminBookingsScreen() {
                         }
                     >
                         <View style={styles.card}>
-                            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                            <ScrollView
+                                horizontal
+                                showsHorizontalScrollIndicator={false}
+                                style={styles.tableScroll}
+                                contentContainerStyle={styles.tableScrollContent}
+                            >
                                 <View style={styles.table}>
                                     <View style={styles.tableHeader}>
                                         <Text style={[styles.th, styles.colKode]}>KODE BOOKING</Text>
@@ -520,6 +525,23 @@ export default function AdminBookingsScreen() {
                                     </View>
                                 ) : null}
 
+                                {/* AUDIT TRAIL / PROCESSED BY */}
+                                {selectedBooking.processed_by_name ? (
+                                    <View style={styles.auditBox}>
+                                        <Ionicons name="shield-checkmark" size={16} color="#2563EB" />
+                                        <View style={{ marginLeft: 8, flex: 1 }}>
+                                            <Text style={styles.auditTitle}>Diproses oleh:</Text>
+                                            <Text style={styles.auditValue}>
+                                                {selectedBooking.processed_by_name}{" "}
+                                                <Text style={{ fontWeight: "700" }}>
+                                                    ({selectedBooking.processed_by_role === "super_admin" ? "Super Admin" : "Admin"})
+                                                </Text>
+                                                {selectedBooking.processed_at ? ` • ${formatDate(selectedBooking.processed_at)}` : ""}
+                                            </Text>
+                                        </View>
+                                    </View>
+                                ) : null}
+
                                 {/* SERVICES BREAKDOWN */}
                                 <Text style={styles.sectionSubtitle}>Daftar Layanan</Text>
                                 {selectedBooking.layanan_list && selectedBooking.layanan_list.length > 0 ? (
@@ -651,6 +673,9 @@ const styles = StyleSheet.create({
     container: {
         flex: 1,
         padding: 20,
+        width: "100%",
+        minWidth: 0,
+        boxSizing: "border-box",
     },
     topBar: {
         flexDirection: "row",
@@ -707,9 +732,12 @@ const styles = StyleSheet.create({
     },
     scrollArea: {
         flex: 1,
+        width: "100%",
     },
     scrollContent: {
         paddingBottom: 24,
+        width: "100%",
+        flexGrow: 1,
     },
     centerContainer: {
         flex: 1,
@@ -722,17 +750,30 @@ const styles = StyleSheet.create({
         borderWidth: 1,
         borderColor: "#E5E7EB",
         overflow: "hidden",
+        width: "100%",
+        boxSizing: "border-box",
+    },
+    tableScroll: {
+        width: "100%",
+    },
+    tableScrollContent: {
+        minWidth: "100%",
+        flexGrow: 1,
     },
     table: {
-        minWidth: 1010,
+        width: "100%",
+        minWidth: 990,
     },
     tableHeader: {
         flexDirection: "row",
+        alignItems: "center",
+        width: "100%",
         backgroundColor: "#F9FAFB",
         paddingVertical: 12,
         paddingHorizontal: 16,
         borderBottomWidth: 1,
         borderBottomColor: "#E5E7EB",
+        boxSizing: "border-box",
     },
     th: {
         fontFamily: "Poppins_700Bold",
@@ -744,40 +785,47 @@ const styles = StyleSheet.create({
     tableRow: {
         flexDirection: "row",
         alignItems: "center",
+        width: "100%",
         paddingVertical: 12,
         paddingHorizontal: 16,
         borderBottomWidth: 1,
         borderBottomColor: "#F3F4F6",
+        boxSizing: "border-box",
     },
     colKode: {
-        width: 175,
+        flex: 1.4,
+        minWidth: 165,
         paddingRight: 12,
-        minWidth: 0,
     },
     colPelanggan: {
-        width: 165,
-        paddingLeft: 12,
+        flex: 1.4,
+        minWidth: 165,
+        paddingLeft: 6,
         paddingRight: 8,
-        minWidth: 0,
     },
     colKendaraan: {
-        width: 140,
+        flex: 1.3,
+        minWidth: 140,
         paddingRight: 8,
     },
     colJadwal: {
-        width: 135,
+        flex: 1.2,
+        minWidth: 130,
         paddingRight: 8,
     },
     colBiaya: {
-        width: 110,
+        flex: 1.0,
+        minWidth: 110,
         paddingRight: 8,
     },
     colStatus: {
-        width: 115,
+        flex: 1.0,
+        minWidth: 115,
         paddingRight: 8,
     },
     colAksi: {
-        width: 170,
+        flex: 1.4,
+        minWidth: 170,
     },
     codeCopyButton: {
         paddingVertical: 2,
@@ -969,6 +1017,28 @@ const styles = StyleSheet.create({
         fontFamily: "Poppins_400Regular",
         fontSize: 12,
         color: "#7F1D1D",
+    },
+    auditBox: {
+        flexDirection: "row",
+        alignItems: "center",
+        backgroundColor: "#EFF6FF",
+        padding: 12,
+        borderRadius: 8,
+        marginTop: 10,
+        borderWidth: 1,
+        borderColor: "#BFDBFE",
+    },
+    auditTitle: {
+        fontFamily: "Poppins_700Bold",
+        fontSize: 11,
+        fontWeight: "700",
+        color: "#1E40AF",
+        marginBottom: 1,
+    },
+    auditValue: {
+        fontFamily: "Poppins_400Regular",
+        fontSize: 12,
+        color: "#1E3A8A",
     },
     sectionSubtitle: {
         fontFamily: "Poppins_700Bold",

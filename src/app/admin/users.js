@@ -327,16 +327,21 @@ export default function AdminUsersScreen() {
                         }
                     >
                         <View style={styles.card}>
-                            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                            <ScrollView
+                                horizontal
+                                showsHorizontalScrollIndicator={false}
+                                style={styles.tableScroll}
+                                contentContainerStyle={styles.tableScrollContent}
+                            >
                                 <View style={styles.table}>
                                     <View style={styles.tableHeader}>
-                                        <Text style={[styles.th, { width: 180 }]}>PELANGGAN</Text>
-                                        <Text style={[styles.th, { width: 140 }]}>KONTAK</Text>
-                                        <Text style={[styles.th, { width: 100 }]}>KENDARAAN</Text>
-                                        <Text style={[styles.th, { width: 90 }]}>BOOKING</Text>
-                                        <Text style={[styles.th, { width: 100 }]}>STATUS</Text>
-                                        <Text style={[styles.th, { width: 110 }]}>TERDAFTAR</Text>
-                                        <Text style={[styles.th, { width: 120, textAlign: "center" }]}>
+                                        <Text style={[styles.th, styles.colPelanggan]}>PELANGGAN</Text>
+                                        <Text style={[styles.th, styles.colKontak]}>KONTAK</Text>
+                                        <Text style={[styles.th, styles.colKendaraan]}>KENDARAAN</Text>
+                                        <Text style={[styles.th, styles.colBooking]}>BOOKING</Text>
+                                        <Text style={[styles.th, styles.colStatus]}>STATUS</Text>
+                                        <Text style={[styles.th, styles.colTerdaftar]}>TERDAFTAR</Text>
+                                        <Text style={[styles.th, styles.colAksi, { textAlign: "center" }]}>
                                             AKSI
                                         </Text>
                                     </View>
@@ -346,7 +351,7 @@ export default function AdminUsersScreen() {
                                     ) : (
                                         users.map((u) => (
                                             <View key={u.id} style={styles.tableRow}>
-                                                <View style={{ width: 180 }}>
+                                                <View style={styles.colPelanggan}>
                                                     <Text style={styles.userName} numberOfLines={1}>
                                                         {u.nama || u.nama_lengkap}
                                                     </Text>
@@ -354,22 +359,22 @@ export default function AdminUsersScreen() {
                                                         {u.email}
                                                     </Text>
                                                 </View>
-                                                <Text style={[styles.td, { width: 140 }]} numberOfLines={1}>
+                                                <Text style={[styles.td, styles.colKontak]} numberOfLines={1}>
                                                     {u.no_hp || u.kontak || "-"}
                                                 </Text>
-                                                <Text style={[styles.tdCenter, { width: 100 }]}>
+                                                <Text style={[styles.tdCenter, styles.colKendaraan]}>
                                                     {u.total_kendaraan} unit
                                                 </Text>
-                                                <Text style={[styles.tdCenter, { width: 90 }]}>
+                                                <Text style={[styles.tdCenter, styles.colBooking]}>
                                                     {u.total_booking} kali
                                                 </Text>
-                                                <View style={{ width: 100 }}>
+                                                <View style={styles.colStatus}>
                                                     <AdminStatusBadge status={u.status} type="status" />
                                                 </View>
-                                                <Text style={[styles.td, { width: 110 }]}>
+                                                <Text style={[styles.td, styles.colTerdaftar]}>
                                                     {formatDate(u.created_at)}
                                                 </Text>
-                                                <View style={[styles.actionCell, { width: 120 }]}>
+                                                <View style={[styles.actionCell, styles.colAksi]}>
                                                     <TouchableOpacity
                                                         style={styles.iconBtn}
                                                         onPress={() => openDetailModal(u)}
@@ -855,6 +860,9 @@ const styles = StyleSheet.create({
     container: {
         flex: 1,
         padding: 20,
+        width: "100%",
+        minWidth: 0,
+        boxSizing: "border-box",
     },
     topBar: {
         flexDirection: "row",
@@ -895,9 +903,12 @@ const styles = StyleSheet.create({
     },
     scrollArea: {
         flex: 1,
+        width: "100%",
     },
     scrollContent: {
         paddingBottom: 24,
+        width: "100%",
+        flexGrow: 1,
     },
     centerContainer: {
         flex: 1,
@@ -910,17 +921,30 @@ const styles = StyleSheet.create({
         borderWidth: 1,
         borderColor: "#E5E7EB",
         overflow: "hidden",
+        width: "100%",
+        boxSizing: "border-box",
+    },
+    tableScroll: {
+        width: "100%",
+    },
+    tableScrollContent: {
+        minWidth: "100%",
+        flexGrow: 1,
     },
     table: {
+        width: "100%",
         minWidth: 850,
     },
     tableHeader: {
         flexDirection: "row",
+        alignItems: "center",
+        width: "100%",
         backgroundColor: "#F9FAFB",
         paddingVertical: 12,
         paddingHorizontal: 16,
         borderBottomWidth: 1,
         borderBottomColor: "#E5E7EB",
+        boxSizing: "border-box",
     },
     th: {
         fontFamily: "Poppins_700Bold",
@@ -932,10 +956,47 @@ const styles = StyleSheet.create({
     tableRow: {
         flexDirection: "row",
         alignItems: "center",
+        width: "100%",
         paddingVertical: 12,
         paddingHorizontal: 16,
         borderBottomWidth: 1,
         borderBottomColor: "#F3F4F6",
+        boxSizing: "border-box",
+    },
+    colPelanggan: {
+        flex: 1.8,
+        minWidth: 170,
+        paddingRight: 10,
+    },
+    colKontak: {
+        flex: 1.4,
+        minWidth: 135,
+        paddingRight: 10,
+    },
+    colKendaraan: {
+        flex: 1.1,
+        minWidth: 95,
+        paddingRight: 10,
+    },
+    colBooking: {
+        flex: 1.0,
+        minWidth: 85,
+        paddingRight: 10,
+    },
+    colStatus: {
+        flex: 1.1,
+        minWidth: 95,
+        paddingRight: 10,
+    },
+    colTerdaftar: {
+        flex: 1.2,
+        minWidth: 105,
+        paddingRight: 10,
+    },
+    colAksi: {
+        flex: 1.3,
+        minWidth: 115,
+        justifyContent: "center",
     },
     userName: {
         fontFamily: "Poppins_600SemiBold",

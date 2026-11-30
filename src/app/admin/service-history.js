@@ -106,16 +106,21 @@ export default function AdminServiceHistoryScreen() {
                         }
                     >
                         <View style={styles.card}>
-                            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                            <ScrollView
+                                horizontal
+                                showsHorizontalScrollIndicator={false}
+                                style={styles.tableScroll}
+                                contentContainerStyle={styles.tableScrollContent}
+                            >
                                 <View style={styles.table}>
                                     <View style={styles.tableHeader}>
-                                        <Text style={[styles.th, { width: 140 }]}>KODE BOOKING</Text>
-                                        <Text style={[styles.th, { width: 160 }]}>PELANGGAN</Text>
-                                        <Text style={[styles.th, { width: 150 }]}>KENDARAAN</Text>
-                                        <Text style={[styles.th, { width: 140 }]}>BENGKEL</Text>
-                                        <Text style={[styles.th, { width: 120 }]}>TANGGAL SERVIS</Text>
-                                        <Text style={[styles.th, { width: 120 }]}>BIAYA AKHIR</Text>
-                                        <Text style={[styles.th, { width: 80, textAlign: "center" }]}>
+                                        <Text style={[styles.th, styles.colKode]}>KODE BOOKING</Text>
+                                        <Text style={[styles.th, styles.colPelanggan]}>PELANGGAN</Text>
+                                        <Text style={[styles.th, styles.colKendaraan]}>KENDARAAN</Text>
+                                        <Text style={[styles.th, styles.colBengkel]}>BENGKEL</Text>
+                                        <Text style={[styles.th, styles.colTanggal]}>TANGGAL SERVIS</Text>
+                                        <Text style={[styles.th, styles.colBiaya]}>BIAYA AKHIR</Text>
+                                        <Text style={[styles.th, styles.colAksi, { textAlign: "center" }]}>
                                             DETAIL
                                         </Text>
                                     </View>
@@ -125,14 +130,14 @@ export default function AdminServiceHistoryScreen() {
                                     ) : (
                                         history.map((h) => (
                                             <View key={h.id} style={styles.tableRow}>
-                                                <View style={{ width: 140 }}>
+                                                <View style={styles.colKode}>
                                                     <Text style={styles.codeText}>#{h.kode_booking}</Text>
                                                     <View style={styles.doneBadge}>
                                                         <Text style={styles.doneBadgeText}>Selesai</Text>
                                                     </View>
                                                 </View>
 
-                                                <View style={{ width: 160 }}>
+                                                <View style={styles.colPelanggan}>
                                                     <Text style={styles.tdBold} numberOfLines={1}>
                                                         {h.nama_pelanggan || "-"}
                                                     </Text>
@@ -141,7 +146,7 @@ export default function AdminServiceHistoryScreen() {
                                                     </Text>
                                                 </View>
 
-                                                <View style={{ width: 150 }}>
+                                                <View style={styles.colKendaraan}>
                                                     <Text style={styles.tdBold} numberOfLines={1}>
                                                         {h.merek} {h.model}
                                                     </Text>
@@ -150,19 +155,19 @@ export default function AdminServiceHistoryScreen() {
                                                     </Text>
                                                 </View>
 
-                                                <Text style={[styles.td, { width: 140 }]} numberOfLines={1}>
+                                                <Text style={[styles.td, styles.colBengkel]} numberOfLines={1}>
                                                     {h.nama_bengkel || "AutoCare"}
                                                 </Text>
 
-                                                <Text style={[styles.td, { width: 120 }]}>
+                                                <Text style={[styles.td, styles.colTanggal]}>
                                                     {formatDate(h.tanggal_booking)}
                                                 </Text>
 
-                                                <Text style={[styles.tdBold, { width: 120, color: "#059669" }]}>
+                                                <Text style={[styles.tdBold, styles.colBiaya, { color: "#059669" }]}>
                                                     {formatCurrency(h.total_harga)}
                                                 </Text>
 
-                                                <View style={[styles.actionCell, { width: 80 }]}>
+                                                <View style={[styles.actionCell, styles.colAksi]}>
                                                     <TouchableOpacity
                                                         style={styles.iconBtn}
                                                         onPress={() => setSelectedItem(h)}
@@ -243,6 +248,21 @@ export default function AdminServiceHistoryScreen() {
                                         <Text style={styles.noteText}>{selectedItem.catatan_admin}</Text>
                                     </View>
                                 ) : null}
+                                {selectedItem.processed_by_name ? (
+                                    <View style={styles.auditBox}>
+                                        <Ionicons name="shield-checkmark" size={16} color="#2563EB" />
+                                        <View style={{ marginLeft: 8, flex: 1 }}>
+                                            <Text style={styles.auditTitle}>Diproses oleh:</Text>
+                                            <Text style={styles.auditValue}>
+                                                {selectedItem.processed_by_name}{" "}
+                                                <Text style={{ fontWeight: "700" }}>
+                                                    ({selectedItem.processed_by_role === "super_admin" ? "Super Admin" : "Admin"})
+                                                </Text>
+                                                {selectedItem.processed_at ? ` • ${formatDate(selectedItem.processed_at)}` : ""}
+                                            </Text>
+                                        </View>
+                                    </View>
+                                ) : null}
                             </View>
                         ) : null}
                     </View>
@@ -256,6 +276,9 @@ const styles = StyleSheet.create({
     container: {
         flex: 1,
         padding: 20,
+        width: "100%",
+        minWidth: 0,
+        boxSizing: "border-box",
     },
     topBar: {
         flexDirection: "row",
@@ -296,9 +319,12 @@ const styles = StyleSheet.create({
     },
     scrollArea: {
         flex: 1,
+        width: "100%",
     },
     scrollContent: {
         paddingBottom: 24,
+        width: "100%",
+        flexGrow: 1,
     },
     centerContainer: {
         flex: 1,
@@ -311,17 +337,30 @@ const styles = StyleSheet.create({
         borderWidth: 1,
         borderColor: "#E5E7EB",
         overflow: "hidden",
+        width: "100%",
+        boxSizing: "border-box",
+    },
+    tableScroll: {
+        width: "100%",
+    },
+    tableScrollContent: {
+        minWidth: "100%",
+        flexGrow: 1,
     },
     table: {
-        minWidth: 910,
+        width: "100%",
+        minWidth: 900,
     },
     tableHeader: {
         flexDirection: "row",
+        alignItems: "center",
+        width: "100%",
         backgroundColor: "#F9FAFB",
         paddingVertical: 12,
         paddingHorizontal: 16,
         borderBottomWidth: 1,
         borderBottomColor: "#E5E7EB",
+        boxSizing: "border-box",
     },
     th: {
         fontFamily: "Poppins_700Bold",
@@ -333,10 +372,47 @@ const styles = StyleSheet.create({
     tableRow: {
         flexDirection: "row",
         alignItems: "center",
+        width: "100%",
         paddingVertical: 12,
         paddingHorizontal: 16,
         borderBottomWidth: 1,
         borderBottomColor: "#F3F4F6",
+        boxSizing: "border-box",
+    },
+    colKode: {
+        flex: 1.4,
+        minWidth: 135,
+        paddingRight: 10,
+    },
+    colPelanggan: {
+        flex: 1.6,
+        minWidth: 155,
+        paddingRight: 10,
+    },
+    colKendaraan: {
+        flex: 1.5,
+        minWidth: 145,
+        paddingRight: 10,
+    },
+    colBengkel: {
+        flex: 1.3,
+        minWidth: 130,
+        paddingRight: 10,
+    },
+    colTanggal: {
+        flex: 1.2,
+        minWidth: 115,
+        paddingRight: 10,
+    },
+    colBiaya: {
+        flex: 1.2,
+        minWidth: 115,
+        paddingRight: 10,
+    },
+    colAksi: {
+        flex: 0.9,
+        minWidth: 80,
+        justifyContent: "center",
     },
     codeText: {
         fontFamily: "Poppins_700Bold",
@@ -461,5 +537,27 @@ const styles = StyleSheet.create({
         fontFamily: "Poppins_400Regular",
         fontSize: 12,
         color: "#6B7280",
+    },
+    auditBox: {
+        flexDirection: "row",
+        alignItems: "center",
+        backgroundColor: "#EFF6FF",
+        padding: 12,
+        borderRadius: 8,
+        marginTop: 10,
+        borderWidth: 1,
+        borderColor: "#BFDBFE",
+    },
+    auditTitle: {
+        fontFamily: "Poppins_700Bold",
+        fontSize: 11,
+        fontWeight: "700",
+        color: "#1E40AF",
+        marginBottom: 1,
+    },
+    auditValue: {
+        fontFamily: "Poppins_400Regular",
+        fontSize: 12,
+        color: "#1E3A8A",
     },
 });

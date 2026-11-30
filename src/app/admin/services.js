@@ -244,15 +244,20 @@ export default function AdminServicesScreen() {
                         }
                     >
                         <View style={styles.card}>
-                            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                            <ScrollView
+                                horizontal
+                                showsHorizontalScrollIndicator={false}
+                                style={styles.tableScroll}
+                                contentContainerStyle={styles.tableScrollContent}
+                            >
                                 <View style={styles.table}>
                                     <View style={styles.tableHeader}>
-                                        <Text style={[styles.th, { width: 220 }]}>NAMA LAYANAN</Text>
-                                        <Text style={[styles.th, { width: 140 }]}>HARGA</Text>
-                                        <Text style={[styles.th, { width: 120 }]}>ESTIMASI WAKTU</Text>
-                                        <Text style={[styles.th, { width: 110 }]}>DIPAKAI</Text>
-                                        <Text style={[styles.th, { width: 100 }]}>STATUS</Text>
-                                        <Text style={[styles.th, { width: 120, textAlign: "center" }]}>
+                                        <Text style={[styles.th, styles.colNama]}>NAMA LAYANAN</Text>
+                                        <Text style={[styles.th, styles.colHarga]}>HARGA</Text>
+                                        <Text style={[styles.th, styles.colEstimasi]}>ESTIMASI WAKTU</Text>
+                                        <Text style={[styles.th, styles.colDipakai]}>DIPAKAI</Text>
+                                        <Text style={[styles.th, styles.colStatus]}>STATUS</Text>
+                                        <Text style={[styles.th, styles.colAksi, { textAlign: "center" }]}>
                                             AKSI
                                         </Text>
                                     </View>
@@ -262,7 +267,7 @@ export default function AdminServicesScreen() {
                                     ) : (
                                         filtered.map((s) => (
                                             <View key={s.id} style={styles.tableRow}>
-                                                <View style={{ width: 220 }}>
+                                                <View style={styles.colNama}>
                                                     <Text style={styles.serviceTitle} numberOfLines={1}>
                                                         {s.nama_layanan}
                                                     </Text>
@@ -271,23 +276,23 @@ export default function AdminServicesScreen() {
                                                     </Text>
                                                 </View>
 
-                                                <Text style={[styles.priceText, { width: 140 }]}>
+                                                <Text style={[styles.priceText, styles.colHarga]}>
                                                     {formatCurrency(s.harga)}
                                                 </Text>
 
-                                                <Text style={[styles.td, { width: 120 }]}>
+                                                <Text style={[styles.td, styles.colEstimasi]}>
                                                     {s.estimasi_menit || 60} menit
                                                 </Text>
 
-                                                <Text style={[styles.tdBold, { width: 110 }]}>
+                                                <Text style={[styles.tdBold, styles.colDipakai]}>
                                                     {s.total_dipakai || 0} order
                                                 </Text>
 
-                                                <View style={{ width: 100 }}>
+                                                <View style={styles.colStatus}>
                                                     <AdminStatusBadge status={s.status} type="status" />
                                                 </View>
 
-                                                <View style={[styles.actionCell, { width: 120 }]}>
+                                                <View style={[styles.actionCell, styles.colAksi]}>
                                                     <TouchableOpacity
                                                         style={styles.iconBtn}
                                                         onPress={() => openEditModal(s)}
@@ -512,6 +517,9 @@ const styles = StyleSheet.create({
     container: {
         flex: 1,
         padding: 20,
+        width: "100%",
+        minWidth: 0,
+        boxSizing: "border-box",
     },
     topBar: {
         flexDirection: "row",
@@ -555,9 +563,12 @@ const styles = StyleSheet.create({
     },
     scrollArea: {
         flex: 1,
+        width: "100%",
     },
     scrollContent: {
         paddingBottom: 24,
+        width: "100%",
+        flexGrow: 1,
     },
     centerContainer: {
         flex: 1,
@@ -570,17 +581,30 @@ const styles = StyleSheet.create({
         borderWidth: 1,
         borderColor: "#E5E7EB",
         overflow: "hidden",
+        width: "100%",
+        boxSizing: "border-box",
+    },
+    tableScroll: {
+        width: "100%",
+    },
+    tableScrollContent: {
+        minWidth: "100%",
+        flexGrow: 1,
     },
     table: {
-        minWidth: 810,
+        width: "100%",
+        minWidth: 800,
     },
     tableHeader: {
         flexDirection: "row",
+        alignItems: "center",
+        width: "100%",
         backgroundColor: "#F9FAFB",
         paddingVertical: 12,
         paddingHorizontal: 16,
         borderBottomWidth: 1,
         borderBottomColor: "#E5E7EB",
+        boxSizing: "border-box",
     },
     th: {
         fontFamily: "Poppins_700Bold",
@@ -592,10 +616,42 @@ const styles = StyleSheet.create({
     tableRow: {
         flexDirection: "row",
         alignItems: "center",
+        width: "100%",
         paddingVertical: 12,
         paddingHorizontal: 16,
         borderBottomWidth: 1,
         borderBottomColor: "#F3F4F6",
+        boxSizing: "border-box",
+    },
+    colNama: {
+        flex: 2.2,
+        minWidth: 200,
+        paddingRight: 10,
+    },
+    colHarga: {
+        flex: 1.3,
+        minWidth: 130,
+        paddingRight: 10,
+    },
+    colEstimasi: {
+        flex: 1.2,
+        minWidth: 115,
+        paddingRight: 10,
+    },
+    colDipakai: {
+        flex: 1.0,
+        minWidth: 100,
+        paddingRight: 10,
+    },
+    colStatus: {
+        flex: 1.0,
+        minWidth: 100,
+        paddingRight: 10,
+    },
+    colAksi: {
+        flex: 1.2,
+        minWidth: 115,
+        justifyContent: "center",
     },
     serviceTitle: {
         fontFamily: "Poppins_700Bold",

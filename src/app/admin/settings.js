@@ -1,8 +1,9 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
+import { router } from "expo-router";
 import React, { useCallback, useEffect, useState } from "react";
 import {
     ActivityIndicator,
-    Alert,
+    Modal,
     Platform,
     RefreshControl,
     ScrollView,
@@ -12,32 +13,98 @@ import {
     TouchableOpacity,
     View,
 } from "react-native";
+import AdminConfirmModal from "../../components/admin/AdminConfirmModal";
 import AdminLayout from "../../components/admin/AdminLayout";
 import { adminApi } from "../../services/adminApi";
 
 export default function AdminSettingsScreen() {
+    // Current logged-in admin
+    const [currentAdmin, setCurrentAdmin] = useState(null);
+    const [isSuperAdmin, setIsSuperAdmin] = useState(false);
+
+    // Tab state: "admins" (default) or "system"
+    const [activeTab, setActiveTab] = useState("admins");
+
+    // Loading states
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
-    const [saving, setSaving] = useState(false);
 
-    const [adminName, setAdminName] = useState("");
-    const [adminPhone, setAdminPhone] = useState("");
+    // Multi-Admin state
+    const [admins, setAdmins] = useState([]);
+    const [adminModalVisible, setAdminModalVisible] = useState(false);
+    const [editingAdmin, setEditingAdmin] = useState(null); // null = create, object = edit
+
+    // Form inputs for Admin (Create / Edit)
+    const [formNama, setFormNama] = useState("");
+    const [formEmail, setFormEmail] = useState("");
+    const [formPassword, setFormPassword] = useState("");
+    const [formRole, setFormRole] = useState("admin");
+    const [formCabang, setFormCabang] = useState("AutoCare Cikarang");
+    const [showPassword, setShowPassword] = useState(false);
+    const [formSubmitting, setFormSubmitting] = useState(false);
+    const [formError, setFormError] = useState("");
+
+    // Toggle / Delete Confirmation Modal state
+    const [confirmModalVisible, setConfirmModalVisible] = useState(false);
+    const [confirmAction, setConfirmAction] = useState(null); // 'toggle' | 'delete'
+    const [targetAdmin, setTargetAdmin] = useState(null);
+    const [actionLoading, setActionLoading] = useState(false);
+
+    // System Settings state
     const [workshopName, setWorkshopName] = useState("");
     const [workshopAddress, setWorkshopAddress] = useState("");
-    const [successMessage, setSuccessMessage] = useState("");
-    const [errorMessage, setErrorMessage] = useState("");
+    const [adminName, setAdminName] = useState("");
+    const [adminPhone, setAdminPhone] = useState("");
+    const [savingSettings, setSavingSettings] = useState(false);
 
-    const loadSettings = useCallback(async () => {
+    // Feedback Banner
+    const [feedback, setFeedback] = useState(null);
+
+    const showFeedback = (type, message) => {
+        setFeedback({ type, message });
+        setTimeout(() => setFeedback(null), 4000);
+    };
+
+    // Load both Admins and Settings
+    const loadData = useCallback(async () => {
         try {
-            const res = await adminApi.getSettings();
-            if (res.success && res.data) {
-                setAdminName(res.data.nama_admin || "");
-                setAdminPhone(res.data.kontak_admin || "");
-                setWorkshopName(res.data.nama_autocare || "AutoCare Service Center");
-                setWorkshopAddress(res.data.alamat_autocare || "");
+            const stored = await adminApi.getStoredAdmin();
+            if (stored) {
+                setCurrentAdmin(stored);
+                setIsSuperAdmin(stored.role === "super_admin");
+            }
+
+            // Verify with /me
+            try {
+                const meRes = await adminApi.getMe();
+                if (meRes.success && meRes.admin) {
+                    setCurrentAdmin(meRes.admin);
+                    setIsSuperAdmin(meRes.admin.role === "super_admin");
+                    if (meRes.admin.role !== "super_admin") {
+                        // Admin biasa tidak boleh mengakses halaman settings
+                        setLoading(false);
+                        return;
+                    }
+                }
+            } catch (_) {}
+
+            // Load admins list
+            const adminsRes = await adminApi.getAdmins();
+            if (adminsRes.success) {
+                setAdmins(adminsRes.data || []);
+            }
+
+            // Load system settings
+            const settingsRes = await adminApi.getSettings();
+            if (settingsRes.success && settingsRes.data) {
+                setWorkshopName(settingsRes.data.nama_autocare || "AutoCare Service Center");
+                setWorkshopAddress(settingsRes.data.alamat_autocare || "");
+                setAdminName(settingsRes.data.nama_admin || "");
+                setAdminPhone(settingsRes.data.kontak_admin || "");
             }
         } catch (err) {
             console.error("Load settings error:", err);
+            showFeedback("error", err.message || "Gagal memuat data pengaturan");
         } finally {
             setLoading(false);
             setRefreshing(false);
@@ -45,19 +112,158 @@ export default function AdminSettingsScreen() {
     }, []);
 
     useEffect(() => {
-        loadSettings();
-    }, [loadSettings]);
+        loadData();
+    }, [loadData]);
 
     const handleRefresh = () => {
         setRefreshing(true);
-        loadSettings();
+        loadData();
     };
 
-    const handleSave = async () => {
+    // Open Modal for Create
+    const handleOpenCreateModal = () => {
+        setEditingAdmin(null);
+        setFormNama("");
+        setFormEmail("");
+        setFormPassword("");
+        setFormRole("admin");
+        setFormCabang("AutoCare Cikarang");
+        setShowPassword(false);
+        setFormError("");
+        setAdminModalVisible(true);
+    };
+
+    // Open Modal for Edit
+    const handleOpenEditModal = (admin) => {
+        setEditingAdmin(admin);
+        setFormNama(admin.nama || "");
+        setFormEmail(admin.email || "");
+        setFormPassword(""); // Kosongkan password saat edit kecuali ingin diganti
+        setFormRole(admin.role || "admin");
+        setFormCabang(admin.cabang_bengkel || "AutoCare Cikarang");
+        setShowPassword(false);
+        setFormError("");
+        setAdminModalVisible(true);
+    };
+
+    // Submit Create or Edit Admin
+    const handleSaveAdmin = async () => {
+        if (!formNama.trim() || !formEmail.trim()) {
+            setFormError("Nama lengkap dan email wajib diisi.");
+            return;
+        }
+
+        if (!editingAdmin && !formPassword.trim()) {
+            setFormError("Password sementara wajib diisi untuk admin baru.");
+            return;
+        }
+
         try {
-            setSaving(true);
-            setSuccessMessage("");
-            setErrorMessage("");
+            setFormSubmitting(true);
+            setFormError("");
+
+            if (editingAdmin) {
+                // Update
+                const payload = {
+                    nama: formNama.trim(),
+                    email: formEmail.trim(),
+                    role: formRole,
+                    cabang_bengkel: formCabang.trim(),
+                };
+                if (formPassword.trim()) {
+                    payload.password = formPassword.trim();
+                }
+
+                const res = await adminApi.updateAdmin(editingAdmin.id, payload);
+                if (res.success) {
+                    setAdminModalVisible(false);
+                    showFeedback("success", res.message || "Akun admin berhasil diperbarui");
+                    loadData();
+                } else {
+                    setFormError(res.message || "Gagal memperbarui admin");
+                }
+            } else {
+                // Create
+                const payload = {
+                    nama: formNama.trim(),
+                    email: formEmail.trim(),
+                    password: formPassword.trim(),
+                    role: formRole,
+                    cabang_bengkel: formCabang.trim(),
+                };
+
+                const res = await adminApi.createAdmin(payload);
+                if (res.success) {
+                    setAdminModalVisible(false);
+                    showFeedback("success", res.message || "Admin baru berhasil ditambahkan");
+                    loadData();
+                } else {
+                    setFormError(res.message || "Gagal membuat admin baru");
+                }
+            }
+        } catch (err) {
+            setFormError(err.message || "Terjadi kesalahan saat memproses data");
+        } finally {
+            setFormSubmitting(false);
+        }
+    };
+
+    // Confirm Toggle Active/Inactive
+    const handlePromptToggleStatus = (admin) => {
+        if (Number(admin.id) === Number(currentAdmin?.id)) {
+            showFeedback("error", "Anda tidak dapat menonaktifkan akun Super Admin Anda sendiri.");
+            return;
+        }
+        setTargetAdmin(admin);
+        setConfirmAction("toggle");
+        setConfirmModalVisible(true);
+    };
+
+    // Confirm Delete
+    const handlePromptDelete = (admin) => {
+        if (Number(admin.id) === Number(currentAdmin?.id)) {
+            showFeedback("error", "Anda tidak dapat menghapus akun Super Admin Anda sendiri.");
+            return;
+        }
+        setTargetAdmin(admin);
+        setConfirmAction("delete");
+        setConfirmModalVisible(true);
+    };
+
+    const handleExecuteConfirm = async () => {
+        if (!targetAdmin) return;
+        try {
+            setActionLoading(true);
+            if (confirmAction === "toggle") {
+                const res = await adminApi.toggleAdminStatus(targetAdmin.id);
+                if (res.success) {
+                    setConfirmModalVisible(false);
+                    showFeedback("success", res.message);
+                    loadData();
+                } else {
+                    showFeedback("error", res.message || "Gagal mengubah status admin");
+                }
+            } else if (confirmAction === "delete") {
+                const res = await adminApi.deleteAdmin(targetAdmin.id);
+                if (res.success) {
+                    setConfirmModalVisible(false);
+                    showFeedback("success", res.message);
+                    loadData();
+                } else {
+                    showFeedback("error", res.message || "Gagal menghapus admin");
+                }
+            }
+        } catch (err) {
+            showFeedback("error", err.message || "Terjadi kesalahan aksi");
+        } finally {
+            setActionLoading(false);
+        }
+    };
+
+    // Save System Settings
+    const handleSaveSystemSettings = async () => {
+        try {
+            setSavingSettings(true);
             const res = await adminApi.updateSettings({
                 nama_admin: adminName.trim(),
                 kontak_admin: adminPhone.trim(),
@@ -66,28 +272,119 @@ export default function AdminSettingsScreen() {
             });
 
             if (res.success) {
-                setSuccessMessage("Pengaturan sistem berhasil disimpan!");
-                setTimeout(() => setSuccessMessage(""), 4000);
+                showFeedback("success", "Pengaturan profil bengkel berhasil disimpan!");
             } else {
-                setErrorMessage(res.message || "Gagal menyimpan pengaturan");
-                setTimeout(() => setErrorMessage(""), 4000);
+                showFeedback("error", res.message || "Gagal menyimpan pengaturan");
             }
         } catch (err) {
-            setErrorMessage(err.message || "Terjadi kesalahan saat menyimpan");
-            setTimeout(() => setErrorMessage(""), 4000);
+            showFeedback("error", err.message || "Terjadi kesalahan saat menyimpan");
         } finally {
-            setSaving(false);
+            setSavingSettings(false);
         }
     };
 
+    const formatDate = (dateStr) => {
+        if (!dateStr) return "-";
+        return new Date(dateStr).toLocaleDateString("id-ID", {
+            day: "numeric",
+            month: "short",
+            year: "numeric",
+        });
+    };
+
+    // Restricted Access View for Non-Super Admin
+    if (!loading && !isSuperAdmin) {
+        return (
+            <AdminLayout
+                title="Akses Dibatasi"
+                subtitle="Halaman ini hanya dapat diakses oleh Super Admin"
+            >
+                <View style={styles.accessDeniedCard}>
+                    <View style={styles.accessDeniedIconWrapper}>
+                        <Ionicons name="shield-outline" size={48} color="#C8102E" />
+                    </View>
+                    <Text style={styles.accessDeniedTitle}>Khusus Super Administrator</Text>
+                    <Text style={styles.accessDeniedDesc}>
+                        Akun Anda memiliki hak akses Administrator Operasional. Menu Pengaturan Sistem dan Manajemen Akun Admin dilindungi khusus untuk Super Admin guna menjaga integritas dan keamanan sistem AutoCare.
+                    </Text>
+                    <TouchableOpacity
+                        style={styles.backDashboardBtn}
+                        onPress={() => router.push("/admin/dashboard")}
+                        activeOpacity={0.8}
+                    >
+                        <Ionicons name="grid-outline" size={18} color="#FFFFFF" />
+                        <Text style={styles.backDashboardBtnText}>Kembali ke Dashboard</Text>
+                    </TouchableOpacity>
+                </View>
+            </AdminLayout>
+        );
+    }
+
     return (
         <AdminLayout
-            title="Pengaturan Sistem"
-            subtitle="Konfigurasi data operasional pusat bengkel dan profil administrator"
+            title="Pengaturan & Manajemen Admin"
+            subtitle="Kelola akun multi-admin, pembagian peran Super Admin, dan konfigurasi bengkel"
             onRefresh={handleRefresh}
             refreshing={refreshing}
         >
             <View style={styles.container}>
+                {/* FEEDBACK BANNER */}
+                {feedback ? (
+                    <View
+                        style={[
+                            styles.feedbackBanner,
+                            feedback.type === "success" ? styles.feedbackSuccess : styles.feedbackError,
+                        ]}
+                    >
+                        <Ionicons
+                            name={feedback.type === "success" ? "checkmark-circle" : "alert-circle"}
+                            size={20}
+                            color={feedback.type === "success" ? "#065F46" : "#991B1B"}
+                        />
+                        <Text
+                            style={[
+                                styles.feedbackText,
+                                { color: feedback.type === "success" ? "#065F46" : "#991B1B" },
+                            ]}
+                        >
+                            {feedback.message}
+                        </Text>
+                    </View>
+                ) : null}
+
+                {/* TABS NAVIGATION */}
+                <View style={styles.tabBar}>
+                    <TouchableOpacity
+                        style={[styles.tabButton, activeTab === "admins" && styles.tabButtonActive]}
+                        onPress={() => setActiveTab("admins")}
+                        activeOpacity={0.7}
+                    >
+                        <Ionicons
+                            name="people-outline"
+                            size={18}
+                            color={activeTab === "admins" ? "#C8102E" : "#6B7280"}
+                        />
+                        <Text style={[styles.tabButtonText, activeTab === "admins" && styles.tabButtonTextActive]}>
+                            Manajemen Akun Admin ({admins.length})
+                        </Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                        style={[styles.tabButton, activeTab === "system" && styles.tabButtonActive]}
+                        onPress={() => setActiveTab("system")}
+                        activeOpacity={0.7}
+                    >
+                        <Ionicons
+                            name="business-outline"
+                            size={18}
+                            color={activeTab === "system" ? "#C8102E" : "#6B7280"}
+                        />
+                        <Text style={[styles.tabButtonText, activeTab === "system" && styles.tabButtonTextActive]}>
+                            Profil & Kontak Bengkel
+                        </Text>
+                    </TouchableOpacity>
+                </View>
+
                 {loading ? (
                     <View style={styles.centerContainer}>
                         <ActivityIndicator size="large" color="#C8102E" />
@@ -96,96 +393,553 @@ export default function AdminSettingsScreen() {
                     <ScrollView
                         style={styles.scrollArea}
                         contentContainerStyle={styles.scrollContent}
-                        refreshControl={
-                            <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} />
-                        }
+                        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} />}
                     >
-                        {successMessage ? (
-                            <View style={styles.successAlert}>
-                                <Ionicons name="checkmark-circle" size={18} color="#065F46" />
-                                <Text style={styles.successText}>{successMessage}</Text>
+                        {/* ================================================= */}
+                        {/* TAB 1: MANAJEMEN AKUN ADMIN                       */}
+                        {/* ================================================= */}
+                        {activeTab === "admins" ? (
+                            <View style={styles.tabSection}>
+                                {/* TOP ACTION BAR */}
+                                <View style={styles.sectionHeaderRow}>
+                                    <View>
+                                        <Text style={styles.sectionTitle}>Daftar Administrator AutoCare</Text>
+                                        <Text style={styles.sectionSubtitle}>
+                                            Hak akses tingkat tinggi terproteksi dengan pembagian peran Super Admin & Admin
+                                        </Text>
+                                    </View>
+                                    <TouchableOpacity
+                                        style={styles.addAdminBtn}
+                                        onPress={handleOpenCreateModal}
+                                        activeOpacity={0.8}
+                                    >
+                                        <Ionicons name="person-add-outline" size={16} color="#FFFFFF" />
+                                        <Text style={styles.addAdminBtnText}>+ Tambah Admin Baru</Text>
+                                    </TouchableOpacity>
+                                </View>
+
+                                {/* ADMINS TABLE */}
+                                <View style={styles.tableCard}>
+                                    <ScrollView
+                                        horizontal
+                                        showsHorizontalScrollIndicator={false}
+                                        style={styles.tableScroll}
+                                        contentContainerStyle={styles.tableScrollContent}
+                                    >
+                                        <View style={styles.table}>
+                                            <View style={styles.tableHeader}>
+                                                <Text style={[styles.th, styles.colAdminName]}>NAMA ADMINISTRATOR</Text>
+                                                <Text style={[styles.th, styles.colAdminEmail]}>EMAIL LOGIN</Text>
+                                                <Text style={[styles.th, styles.colAdminRole]}>PERAN (ROLE)</Text>
+                                                <Text style={[styles.th, styles.colAdminBranch]}>CABANG BENGKEL</Text>
+                                                <Text style={[styles.th, styles.colAdminStatus]}>STATUS</Text>
+                                                <Text style={[styles.th, styles.colAdminAction, { textAlign: "center" }]}>
+                                                    AKSI
+                                                </Text>
+                                            </View>
+
+                                            {admins.map((adm) => {
+                                                const isSelf = Number(adm.id) === Number(currentAdmin?.id);
+                                                const isSuper = adm.role === "super_admin";
+                                                const isActive = adm.status === "aktif" && adm.is_active !== 0;
+
+                                                return (
+                                                    <View key={adm.id} style={styles.tableRow}>
+                                                        {/* NAMA */}
+                                                        <View style={styles.colAdminName}>
+                                                            <View style={styles.nameRow}>
+                                                                <View
+                                                                    style={[
+                                                                        styles.adminAvatar,
+                                                                        isSuper ? styles.adminAvatarSuper : styles.adminAvatarRegular,
+                                                                    ]}
+                                                                >
+                                                                    <Text style={styles.adminAvatarText}>
+                                                                        {(adm.nama || "A").charAt(0).toUpperCase()}
+                                                                    </Text>
+                                                                </View>
+                                                                <View style={{ flex: 1 }}>
+                                                                    <Text style={styles.adminNameText} numberOfLines={1}>
+                                                                        {adm.nama} {isSelf ? "(Anda)" : ""}
+                                                                    </Text>
+                                                                    <Text style={styles.adminSubText} numberOfLines={1}>
+                                                                        ID #{adm.id} • Dibuat {formatDate(adm.created_at)}
+                                                                    </Text>
+                                                                </View>
+                                                            </View>
+                                                        </View>
+
+                                                        {/* EMAIL */}
+                                                        <View style={styles.colAdminEmail}>
+                                                            <Text style={styles.tdText} numberOfLines={1}>
+                                                                {adm.email}
+                                                            </Text>
+                                                        </View>
+
+                                                        {/* ROLE */}
+                                                        <View style={styles.colAdminRole}>
+                                                            <View
+                                                                style={[
+                                                                    styles.roleBadge,
+                                                                    isSuper ? styles.roleBadgeSuper : styles.roleBadgeAdmin,
+                                                                ]}
+                                                            >
+                                                                <Ionicons
+                                                                    name={isSuper ? "shield-checkmark" : "person"}
+                                                                    size={12}
+                                                                    color={isSuper ? "#7C3AED" : "#2563EB"}
+                                                                />
+                                                                <Text
+                                                                    style={[
+                                                                        styles.roleText,
+                                                                        isSuper ? styles.roleTextSuper : styles.roleTextAdmin,
+                                                                    ]}
+                                                                >
+                                                                    {isSuper ? "Super Admin" : "Admin"}
+                                                                </Text>
+                                                            </View>
+                                                        </View>
+
+                                                        {/* CABANG */}
+                                                        <View style={styles.colAdminBranch}>
+                                                            <Text style={styles.tdText} numberOfLines={1}>
+                                                                {adm.cabang_bengkel || "AutoCare Cikarang"}
+                                                            </Text>
+                                                        </View>
+
+                                                        {/* STATUS */}
+                                                        <View style={styles.colAdminStatus}>
+                                                            <View
+                                                                style={[
+                                                                    styles.statusBadge,
+                                                                    isActive ? styles.statusBadgeActive : styles.statusBadgeInactive,
+                                                                ]}
+                                                            >
+                                                                <View
+                                                                    style={[
+                                                                        styles.statusDot,
+                                                                        isActive ? styles.statusDotActive : styles.statusDotInactive,
+                                                                    ]}
+                                                                />
+                                                                <Text
+                                                                    style={[
+                                                                        styles.statusText,
+                                                                        isActive ? styles.statusTextActive : styles.statusTextInactive,
+                                                                    ]}
+                                                                >
+                                                                    {isActive ? "Aktif" : "Nonaktif"}
+                                                                </Text>
+                                                            </View>
+                                                        </View>
+
+                                                        {/* AKSI */}
+                                                        <View style={[styles.actionCell, styles.colAdminAction]}>
+                                                            {/* EDIT BUTTON */}
+                                                            <TouchableOpacity
+                                                                style={styles.actionIconBtn}
+                                                                onPress={() => handleOpenEditModal(adm)}
+                                                                activeOpacity={0.7}
+                                                                accessibilityLabel="Edit Akun Admin"
+                                                            >
+                                                                <Ionicons name="create-outline" size={16} color="#2563EB" />
+                                                            </TouchableOpacity>
+
+                                                            {/* TOGGLE STATUS BUTTON */}
+                                                            <TouchableOpacity
+                                                                style={[
+                                                                    styles.toggleStatusBtn,
+                                                                    isSelf && styles.actionBtnDisabled,
+                                                                    isActive ? styles.toggleStatusDeactivate : styles.toggleStatusActivate,
+                                                                ]}
+                                                                onPress={() => handlePromptToggleStatus(adm)}
+                                                                disabled={isSelf}
+                                                                activeOpacity={0.7}
+                                                                accessibilityLabel={isActive ? "Nonaktifkan Akun" : "Aktifkan Akun"}
+                                                            >
+                                                                <Ionicons
+                                                                    name={isActive ? "pause-circle-outline" : "play-circle-outline"}
+                                                                    size={14}
+                                                                    color={isActive ? "#D97706" : "#059669"}
+                                                                />
+                                                                <Text
+                                                                    style={[
+                                                                        styles.toggleStatusText,
+                                                                        isActive ? styles.toggleTextDeactivate : styles.toggleTextActivate,
+                                                                    ]}
+                                                                >
+                                                                    {isActive ? "Nonaktifkan" : "Aktifkan"}
+                                                                </Text>
+                                                            </TouchableOpacity>
+
+                                                            {/* DELETE BUTTON */}
+                                                            {!isSelf ? (
+                                                                <TouchableOpacity
+                                                                    style={[styles.actionIconBtn, styles.deleteActionBtn]}
+                                                                    onPress={() => handlePromptDelete(adm)}
+                                                                    activeOpacity={0.7}
+                                                                    accessibilityLabel="Hapus Akun Admin"
+                                                                >
+                                                                    <Ionicons name="trash-outline" size={16} color="#DC2626" />
+                                                                </TouchableOpacity>
+                                                            ) : null}
+                                                        </View>
+                                                    </View>
+                                                );
+                                            })}
+                                        </View>
+                                    </ScrollView>
+                                </View>
                             </View>
                         ) : null}
 
-                        {errorMessage ? (
-                            <View style={styles.errorAlert}>
-                                <Ionicons name="alert-circle" size={18} color="#991B1B" />
-                                <Text style={styles.errorText}>{errorMessage}</Text>
+                        {/* ================================================= */}
+                        {/* TAB 2: PROFIL & KONTAK BENGKEL                     */}
+                        {/* ================================================= */}
+                        {activeTab === "system" ? (
+                            <View style={styles.tabSection}>
+                                <View style={styles.card}>
+                                    <Text style={styles.cardHeaderTitle}>Profil Pusat Servis AutoCare</Text>
+                                    <Text style={styles.cardHeaderSubtitle}>
+                                        Data identitas resmi bengkel yang tercetak pada faktur, invoice, dan jadwal booking
+                                    </Text>
+
+                                    <View style={styles.formGroup}>
+                                        <Text style={styles.label}>Nama Bengkel / Service Center</Text>
+                                        <TextInput
+                                            style={styles.input}
+                                            placeholder="AutoCare Service Center"
+                                            placeholderTextColor="#9CA3AF"
+                                            value={workshopName}
+                                            onChangeText={setWorkshopName}
+                                        />
+                                    </View>
+
+                                    <View style={styles.formGroup}>
+                                        <Text style={styles.label}>Alamat Lengkap Bengkel</Text>
+                                        <TextInput
+                                            style={[styles.input, { height: 75, textAlignVertical: "top" }]}
+                                            placeholder="Jl. Raya Otomotif No. 123, Cikarang, Jawa Barat"
+                                            placeholderTextColor="#9CA3AF"
+                                            multiline
+                                            value={workshopAddress}
+                                            onChangeText={setWorkshopAddress}
+                                        />
+                                    </View>
+                                </View>
+
+                                <View style={styles.card}>
+                                    <Text style={styles.cardHeaderTitle}>Kontak Layanan Utama</Text>
+                                    <Text style={styles.cardHeaderSubtitle}>
+                                        Nomor pusat bantuan dan nama penanggung jawab operasional AutoCare
+                                    </Text>
+
+                                    <View style={styles.formGroup}>
+                                        <Text style={styles.label}>Nama Penanggung Jawab / Admin Operasional</Text>
+                                        <TextInput
+                                            style={styles.input}
+                                            placeholder="Administrator AutoCare"
+                                            placeholderTextColor="#9CA3AF"
+                                            value={adminName}
+                                            onChangeText={setAdminName}
+                                        />
+                                    </View>
+
+                                    <View style={styles.formGroup}>
+                                        <Text style={styles.label}>Nomor Kontak Layanan (WhatsApp / Hotline)</Text>
+                                        <TextInput
+                                            style={styles.input}
+                                            placeholder="081234567890"
+                                            placeholderTextColor="#9CA3AF"
+                                            keyboardType="phone-pad"
+                                            value={adminPhone}
+                                            onChangeText={setAdminPhone}
+                                        />
+                                    </View>
+
+                                    <TouchableOpacity
+                                        style={styles.saveBtn}
+                                        onPress={handleSaveSystemSettings}
+                                        disabled={savingSettings}
+                                        activeOpacity={0.8}
+                                    >
+                                        {savingSettings ? (
+                                            <ActivityIndicator size="small" color="#FFFFFF" />
+                                        ) : (
+                                            <>
+                                                <Ionicons name="save-outline" size={18} color="#FFFFFF" />
+                                                <Text style={styles.saveBtnText}>Simpan Pengaturan Bengkel</Text>
+                                            </>
+                                        )}
+                                    </TouchableOpacity>
+                                </View>
                             </View>
                         ) : null}
+                    </ScrollView>
+                )}
+            </View>
 
-                        <View style={styles.card}>
-                            <Text style={styles.sectionTitle}>Profil Pusat Servis AutoCare</Text>
-
-                            <View style={styles.formGroup}>
-                                <Text style={styles.label}>Nama Bengkel / Service Center</Text>
-                                <TextInput
-                                    style={styles.input}
-                                    placeholder="AutoCare Service Center"
-                                    placeholderTextColor="#9CA3AF"
-                                    value={workshopName}
-                                    onChangeText={setWorkshopName}
-                                />
+            {/* ================================================= */}
+            {/* CREATE / EDIT ADMIN MODAL                         */}
+            {/* ================================================= */}
+            <Modal
+                visible={adminModalVisible}
+                transparent={true}
+                animationType="fade"
+                onRequestClose={() => !formSubmitting && setAdminModalVisible(false)}
+            >
+                <View style={styles.modalOverlay}>
+                    <View style={styles.modalCard}>
+                        {/* MODAL HEADER */}
+                        <View style={styles.modalHeader}>
+                            <View style={styles.modalHeaderTitleRow}>
+                                <View style={styles.modalIconWrap}>
+                                    <Ionicons
+                                        name={editingAdmin ? "create-outline" : "person-add-outline"}
+                                        size={20}
+                                        color="#C8102E"
+                                    />
+                                </View>
+                                <View>
+                                    <Text style={styles.modalTitle}>
+                                        {editingAdmin ? "Edit Akun Administrator" : "Tambah Administrator Baru"}
+                                    </Text>
+                                    <Text style={styles.modalSubtitle}>
+                                        {editingAdmin
+                                            ? `Perbarui profil atau role untuk ${editingAdmin.nama}`
+                                            : "Buat akun admin operasional atau Super Admin baru"}
+                                    </Text>
+                                </View>
                             </View>
-
-                            <View style={styles.formGroup}>
-                                <Text style={styles.label}>Alamat Lengkap Bengkel</Text>
-                                <TextInput
-                                    style={[styles.input, { height: 70, textAlignVertical: "top" }]}
-                                    placeholder="Jl. Raya Otomotif No. 123, Jakarta"
-                                    placeholderTextColor="#9CA3AF"
-                                    multiline
-                                    value={workshopAddress}
-                                    onChangeText={setWorkshopAddress}
-                                />
-                            </View>
+                            <TouchableOpacity
+                                onPress={() => !formSubmitting && setAdminModalVisible(false)}
+                                disabled={formSubmitting}
+                            >
+                                <Ionicons name="close" size={22} color="#6B7280" />
+                            </TouchableOpacity>
                         </View>
 
-                        <View style={styles.card}>
-                            <Text style={styles.sectionTitle}>Kontak & Administrator Default</Text>
+                        {/* FORM ERROR */}
+                        {formError ? (
+                            <View style={styles.modalErrorBox}>
+                                <Ionicons name="alert-circle" size={16} color="#DC2626" />
+                                <Text style={styles.modalErrorText}>{formError}</Text>
+                            </View>
+                        ) : null}
 
-                            <View style={styles.formGroup}>
-                                <Text style={styles.label}>Nama Administrator</Text>
+                        {/* FORM BODY */}
+                        <ScrollView style={styles.modalBody} showsVerticalScrollIndicator={false}>
+                            {/* NAMA */}
+                            <View style={styles.modalFormGroup}>
+                                <Text style={styles.modalLabel}>
+                                    Nama Lengkap <Text style={{ color: "#DC2626" }}>*</Text>
+                                </Text>
                                 <TextInput
-                                    style={styles.input}
-                                    placeholder="Administrator AutoCare"
+                                    style={styles.modalInput}
+                                    placeholder="Contoh: Budi Santoso"
                                     placeholderTextColor="#9CA3AF"
-                                    value={adminName}
-                                    onChangeText={setAdminName}
+                                    value={formNama}
+                                    onChangeText={setFormNama}
                                 />
                             </View>
 
-                            <View style={styles.formGroup}>
-                                <Text style={styles.label}>Nomor Kontak Layanan (WhatsApp / Telepon)</Text>
+                            {/* EMAIL */}
+                            <View style={styles.modalFormGroup}>
+                                <Text style={styles.modalLabel}>
+                                    Email Administrator <Text style={{ color: "#DC2626" }}>*</Text>
+                                </Text>
                                 <TextInput
-                                    style={styles.input}
-                                    placeholder="081234567890"
+                                    style={styles.modalInput}
+                                    placeholder="admin@autocare.com"
                                     placeholderTextColor="#9CA3AF"
-                                    keyboardType="phone-pad"
-                                    value={adminPhone}
-                                    onChangeText={setAdminPhone}
+                                    keyboardType="email-address"
+                                    autoCapitalize="none"
+                                    value={formEmail}
+                                    onChangeText={setFormEmail}
                                 />
                             </View>
+
+                            {/* PASSWORD */}
+                            <View style={styles.modalFormGroup}>
+                                <Text style={styles.modalLabel}>
+                                    {editingAdmin ? "Password Baru (Opsional)" : "Password Sementara"}{" "}
+                                    {!editingAdmin && <Text style={{ color: "#DC2626" }}>*</Text>}
+                                </Text>
+                                <View style={styles.passwordWrapper}>
+                                    <TextInput
+                                        style={styles.passwordInput}
+                                        placeholder={editingAdmin ? "Kosongkan jika tidak diubah" : "Minimal 6 karakter"}
+                                        placeholderTextColor="#9CA3AF"
+                                        secureTextEntry={!showPassword}
+                                        value={formPassword}
+                                        onChangeText={setFormPassword}
+                                    />
+                                    <TouchableOpacity
+                                        style={styles.eyeBtn}
+                                        onPress={() => setShowPassword(!showPassword)}
+                                    >
+                                        <Ionicons
+                                            name={showPassword ? "eye-off-outline" : "eye-outline"}
+                                            size={18}
+                                            color="#6B7280"
+                                        />
+                                    </TouchableOpacity>
+                                </View>
+                                {editingAdmin ? (
+                                    <Text style={styles.helperText}>
+                                        Hanya isi kolom password jika ingin mereset password administrator ini.
+                                    </Text>
+                                ) : null}
+                            </View>
+
+                            {/* ROLE SELECTOR */}
+                            <View style={styles.modalFormGroup}>
+                                <Text style={styles.modalLabel}>
+                                    Hak Akses (Role) <Text style={{ color: "#DC2626" }}>*</Text>
+                                </Text>
+                                <View style={styles.roleGrid}>
+                                    {/* SUPER ADMIN OPTION */}
+                                    <TouchableOpacity
+                                        style={[
+                                            styles.roleOptionCard,
+                                            formRole === "super_admin" && styles.roleOptionCardSuperActive,
+                                        ]}
+                                        onPress={() => setFormRole("super_admin")}
+                                        activeOpacity={0.7}
+                                    >
+                                        <View style={styles.roleOptionHeader}>
+                                            <Ionicons
+                                                name="shield-checkmark"
+                                                size={18}
+                                                color={formRole === "super_admin" ? "#7C3AED" : "#6B7280"}
+                                            />
+                                            <Text
+                                                style={[
+                                                    styles.roleOptionTitle,
+                                                    formRole === "super_admin" && { color: "#7C3AED" },
+                                                ]}
+                                            >
+                                                Super Admin
+                                            </Text>
+                                            {formRole === "super_admin" ? (
+                                                <Ionicons name="checkmark-circle" size={16} color="#7C3AED" />
+                                            ) : null}
+                                        </View>
+                                        <Text style={styles.roleOptionDesc}>
+                                            Akses penuh: Kelola akun admin, konfigurasi bengkel, serta seluruh operasional.
+                                        </Text>
+                                    </TouchableOpacity>
+
+                                    {/* REGULAR ADMIN OPTION */}
+                                    <TouchableOpacity
+                                        style={[
+                                            styles.roleOptionCard,
+                                            formRole === "admin" && styles.roleOptionCardAdminActive,
+                                            editingAdmin && Number(editingAdmin.id) === Number(currentAdmin?.id) && styles.roleOptionCardDisabled,
+                                        ]}
+                                        onPress={() => {
+                                            if (editingAdmin && Number(editingAdmin.id) === Number(currentAdmin?.id)) {
+                                                setFormError("Anda tidak dapat menurunkan peran akun Anda sendiri.");
+                                                return;
+                                            }
+                                            setFormRole("admin");
+                                        }}
+                                        activeOpacity={0.7}
+                                    >
+                                        <View style={styles.roleOptionHeader}>
+                                            <Ionicons
+                                                name="person"
+                                                size={18}
+                                                color={formRole === "admin" ? "#2563EB" : "#6B7280"}
+                                            />
+                                            <Text
+                                                style={[
+                                                    styles.roleOptionTitle,
+                                                    formRole === "admin" && { color: "#2563EB" },
+                                                ]}
+                                            >
+                                                Admin Operasional
+                                            </Text>
+                                            {formRole === "admin" ? (
+                                                <Ionicons name="checkmark-circle" size={16} color="#2563EB" />
+                                            ) : null}
+                                        </View>
+                                        <Text style={styles.roleOptionDesc}>
+                                            Akses harian: Dashboard, Booking Servis, Pembayaran, Riwayat, dan Pelanggan.
+                                        </Text>
+                                    </TouchableOpacity>
+                                </View>
+                            </View>
+
+                            {/* CABANG BENGKEL */}
+                            <View style={styles.modalFormGroup}>
+                                <Text style={styles.modalLabel}>Penempatan Cabang Bengkel</Text>
+                                <TextInput
+                                    style={styles.modalInput}
+                                    placeholder="AutoCare Cikarang"
+                                    placeholderTextColor="#9CA3AF"
+                                    value={formCabang}
+                                    onChangeText={setFormCabang}
+                                />
+                            </View>
+                        </ScrollView>
+
+                        {/* MODAL FOOTER */}
+                        <View style={styles.modalFooter}>
+                            <TouchableOpacity
+                                style={styles.cancelModalBtn}
+                                onPress={() => setAdminModalVisible(false)}
+                                disabled={formSubmitting}
+                            >
+                                <Text style={styles.cancelModalBtnText}>Batal</Text>
+                            </TouchableOpacity>
 
                             <TouchableOpacity
-                                style={styles.saveBtn}
-                                onPress={handleSave}
-                                disabled={saving}
+                                style={[styles.submitModalBtn, formSubmitting && { opacity: 0.7 }]}
+                                onPress={handleSaveAdmin}
+                                disabled={formSubmitting}
                                 activeOpacity={0.8}
                             >
-                                {saving ? (
+                                {formSubmitting ? (
                                     <ActivityIndicator size="small" color="#FFFFFF" />
                                 ) : (
                                     <>
-                                        <Ionicons name="save-outline" size={18} color="#FFFFFF" />
-                                        <Text style={styles.saveBtnText}>Simpan Pengaturan</Text>
+                                        <Ionicons
+                                            name={editingAdmin ? "save-outline" : "add-circle-outline"}
+                                            size={16}
+                                            color="#FFFFFF"
+                                        />
+                                        <Text style={styles.submitModalBtnText}>
+                                            {editingAdmin ? "Simpan Perubahan" : "Buat Akun Admin"}
+                                        </Text>
                                     </>
                                 )}
                             </TouchableOpacity>
                         </View>
-                    </ScrollView>
-                )}
-            </View>
+                    </View>
+                </View>
+            </Modal>
+
+            {/* ================================================= */}
+            {/* TOGGLE / DELETE CONFIRMATION MODAL               */}
+            {/* ================================================= */}
+            <AdminConfirmModal
+                visible={confirmModalVisible}
+                title={confirmAction === "toggle" ? "Konfirmasi Ubah Status Admin" : "Konfirmasi Hapus Admin"}
+                message={
+                    confirmAction === "toggle"
+                        ? `Apakah Anda yakin ingin ${targetAdmin?.status === "aktif" ? "menonaktifkan" : "mengaktifkan"} akun administrator ${targetAdmin?.nama}?`
+                        : `Apakah Anda yakin ingin menonaktifkan/menghapus akun administrator ${targetAdmin?.nama}? Akun ini tidak akan dapat login lagi ke panel.`
+                }
+                confirmText={confirmAction === "toggle" ? (targetAdmin?.status === "aktif" ? "Ya, Nonaktifkan" : "Ya, Aktifkan") : "Ya, Hapus"}
+                cancelText="Batal"
+                confirmColor={confirmAction === "toggle" ? (targetAdmin?.status === "aktif" ? "#D97706" : "#059669") : "#DC2626"}
+                icon={confirmAction === "toggle" ? "alert-circle-outline" : "trash-outline"}
+                iconColor={confirmAction === "toggle" ? "#D97706" : "#DC2626"}
+                iconBg={confirmAction === "toggle" ? "#FEF3C7" : "#FEE2E2"}
+                loading={actionLoading}
+                onCancel={() => !actionLoading && setConfirmModalVisible(false)}
+                onConfirm={handleExecuteConfirm}
+            />
         </AdminLayout>
     );
 }
@@ -194,52 +948,334 @@ const styles = StyleSheet.create({
     container: {
         flex: 1,
         padding: 20,
-    },
-    scrollArea: {
-        flex: 1,
-    },
-    scrollContent: {
-        paddingBottom: 24,
-        maxWidth: 700,
+        width: "100%",
+        minWidth: 0,
+        boxSizing: "border-box",
     },
     centerContainer: {
         flex: 1,
         alignItems: "center",
         justifyContent: "center",
+        paddingVertical: 50,
     },
-    successAlert: {
+    scrollArea: {
+        flex: 1,
+        width: "100%",
+    },
+    scrollContent: {
+        paddingBottom: 30,
+        width: "100%",
+        flexGrow: 1,
+    },
+    tabBar: {
+        flexDirection: "row",
+        backgroundColor: "#F3F4F6",
+        borderRadius: 10,
+        padding: 4,
+        marginBottom: 20,
+        gap: 6,
+        alignSelf: "flex-start",
+    },
+    tabButton: {
         flexDirection: "row",
         alignItems: "center",
-        backgroundColor: "#D1FAE5",
-        borderWidth: 1,
-        borderColor: "#A7F3D0",
-        padding: 12,
+        paddingVertical: 8,
+        paddingHorizontal: 14,
         borderRadius: 8,
-        marginBottom: 16,
+        gap: 6,
     },
-    successText: {
+    tabButtonActive: {
+        backgroundColor: "#FFFFFF",
+        shadowColor: "#000",
+        shadowOffset: { width: 0, height: 1 },
+        shadowOpacity: 0.08,
+        shadowRadius: 2,
+        elevation: 2,
+    },
+    tabButtonText: {
         fontFamily: "Poppins_600SemiBold",
-        color: "#065F46",
         fontSize: 13,
         fontWeight: "600",
-        marginLeft: 8,
+        color: "#6B7280",
     },
-    errorAlert: {
+    tabButtonTextActive: {
+        color: "#C8102E",
+    },
+    tabSection: {
+        width: "100%",
+    },
+    sectionHeaderRow: {
         flexDirection: "row",
         alignItems: "center",
+        justifyContent: "space-between",
+        marginBottom: 16,
+        flexWrap: "wrap",
+        gap: 12,
+    },
+    sectionTitle: {
+        fontFamily: "Poppins_700Bold",
+        fontSize: 17,
+        fontWeight: "700",
+        color: "#111827",
+    },
+    sectionSubtitle: {
+        fontFamily: "Poppins_400Regular",
+        fontSize: 12,
+        color: "#6B7280",
+        marginTop: 2,
+    },
+    addAdminBtn: {
+        flexDirection: "row",
+        alignItems: "center",
+        backgroundColor: "#C8102E",
+        paddingVertical: 9,
+        paddingHorizontal: 15,
+        borderRadius: 8,
+        gap: 6,
+    },
+    addAdminBtnText: {
+        fontFamily: "Poppins_600SemiBold",
+        fontSize: 13,
+        fontWeight: "600",
+        color: "#FFFFFF",
+    },
+    tableCard: {
+        backgroundColor: "#FFFFFF",
+        borderRadius: 12,
+        borderWidth: 1,
+        borderColor: "#E5E7EB",
+        overflow: "hidden",
+        width: "100%",
+        boxSizing: "border-box",
+    },
+    tableScroll: {
+        width: "100%",
+    },
+    tableScrollContent: {
+        minWidth: "100%",
+        flexGrow: 1,
+    },
+    table: {
+        width: "100%",
+        minWidth: 920,
+    },
+    tableHeader: {
+        flexDirection: "row",
+        alignItems: "center",
+        width: "100%",
+        backgroundColor: "#F9FAFB",
+        paddingVertical: 12,
+        paddingHorizontal: 16,
+        borderBottomWidth: 1,
+        borderBottomColor: "#E5E7EB",
+        boxSizing: "border-box",
+    },
+    th: {
+        fontFamily: "Poppins_700Bold",
+        fontSize: 11,
+        fontWeight: "700",
+        color: "#6B7280",
+        letterSpacing: 0.5,
+    },
+    tableRow: {
+        flexDirection: "row",
+        alignItems: "center",
+        width: "100%",
+        paddingVertical: 12,
+        paddingHorizontal: 16,
+        borderBottomWidth: 1,
+        borderBottomColor: "#F3F4F6",
+        boxSizing: "border-box",
+    },
+    colAdminName: {
+        flex: 1.8,
+        minWidth: 180,
+        paddingRight: 10,
+    },
+    colAdminEmail: {
+        flex: 1.8,
+        minWidth: 180,
+        paddingRight: 10,
+    },
+    colAdminRole: {
+        flex: 1.3,
+        minWidth: 130,
+        paddingRight: 10,
+    },
+    colAdminBranch: {
+        flex: 1.4,
+        minWidth: 140,
+        paddingRight: 10,
+    },
+    colAdminStatus: {
+        flex: 1.1,
+        minWidth: 110,
+        paddingRight: 10,
+    },
+    colAdminAction: {
+        flex: 1.4,
+        minWidth: 140,
+        justifyContent: "center",
+    },
+    nameRow: {
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 10,
+    },
+    adminAvatar: {
+        width: 34,
+        height: 34,
+        borderRadius: 17,
+        alignItems: "center",
+        justifyContent: "center",
+    },
+    adminAvatarSuper: {
+        backgroundColor: "#7C3AED",
+    },
+    adminAvatarRegular: {
+        backgroundColor: "#2563EB",
+    },
+    adminAvatarText: {
+        fontFamily: "Poppins_700Bold",
+        color: "#FFFFFF",
+        fontSize: 14,
+        fontWeight: "700",
+    },
+    adminNameText: {
+        fontFamily: "Poppins_600SemiBold",
+        fontSize: 13,
+        fontWeight: "600",
+        color: "#111827",
+    },
+    adminSubText: {
+        fontFamily: "Poppins_400Regular",
+        fontSize: 11,
+        color: "#9CA3AF",
+        marginTop: 1,
+    },
+    tdText: {
+        fontFamily: "Poppins_400Regular",
+        fontSize: 13,
+        color: "#374151",
+    },
+    roleBadge: {
+        flexDirection: "row",
+        alignItems: "center",
+        alignSelf: "flex-start",
+        paddingHorizontal: 8,
+        paddingVertical: 3,
+        borderRadius: 6,
+        gap: 4,
+    },
+    roleBadgeSuper: {
+        backgroundColor: "#F5F3FF",
+        borderWidth: 1,
+        borderColor: "#DDD6FE",
+    },
+    roleBadgeAdmin: {
+        backgroundColor: "#EFF6FF",
+        borderWidth: 1,
+        borderColor: "#BFDBFE",
+    },
+    roleText: {
+        fontFamily: "Poppins_700Bold",
+        fontSize: 11,
+        fontWeight: "700",
+    },
+    roleTextSuper: {
+        color: "#7C3AED",
+    },
+    roleTextAdmin: {
+        color: "#2563EB",
+    },
+    statusBadge: {
+        flexDirection: "row",
+        alignItems: "center",
+        alignSelf: "flex-start",
+        paddingHorizontal: 8,
+        paddingVertical: 3,
+        borderRadius: 6,
+        gap: 5,
+    },
+    statusBadgeActive: {
+        backgroundColor: "#ECFDF5",
+        borderWidth: 1,
+        borderColor: "#A7F3D0",
+    },
+    statusBadgeInactive: {
         backgroundColor: "#FEF2F2",
         borderWidth: 1,
         borderColor: "#FECACA",
-        padding: 12,
-        borderRadius: 8,
-        marginBottom: 16,
     },
-    errorText: {
+    statusDot: {
+        width: 6,
+        height: 6,
+        borderRadius: 3,
+    },
+    statusDotActive: {
+        backgroundColor: "#059669",
+    },
+    statusDotInactive: {
+        backgroundColor: "#DC2626",
+    },
+    statusText: {
         fontFamily: "Poppins_600SemiBold",
-        color: "#991B1B",
-        fontSize: 13,
+        fontSize: 11,
         fontWeight: "600",
-        marginLeft: 8,
+    },
+    statusTextActive: {
+        color: "#059669",
+    },
+    statusTextInactive: {
+        color: "#DC2626",
+    },
+    actionCell: {
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "center",
+        gap: 6,
+    },
+    actionIconBtn: {
+        padding: 6,
+        borderRadius: 6,
+        backgroundColor: "#EFF6FF",
+        borderWidth: 1,
+        borderColor: "#DBEAFE",
+    },
+    deleteActionBtn: {
+        backgroundColor: "#FEF2F2",
+        borderColor: "#FEE2E2",
+    },
+    actionBtnDisabled: {
+        opacity: 0.35,
+    },
+    toggleStatusBtn: {
+        flexDirection: "row",
+        alignItems: "center",
+        paddingHorizontal: 8,
+        paddingVertical: 4,
+        borderRadius: 6,
+        gap: 4,
+        borderWidth: 1,
+    },
+    toggleStatusDeactivate: {
+        backgroundColor: "#FFFBEB",
+        borderColor: "#FDE68A",
+    },
+    toggleStatusActivate: {
+        backgroundColor: "#ECFDF5",
+        borderColor: "#A7F3D0",
+    },
+    toggleStatusText: {
+        fontFamily: "Poppins_600SemiBold",
+        fontSize: 11,
+        fontWeight: "600",
+    },
+    toggleTextDeactivate: {
+        color: "#D97706",
+    },
+    toggleTextActivate: {
+        color: "#059669",
     },
     card: {
         backgroundColor: "#FFFFFF",
@@ -248,12 +1284,19 @@ const styles = StyleSheet.create({
         borderWidth: 1,
         borderColor: "#E5E7EB",
         marginBottom: 20,
+        maxWidth: 750,
     },
-    sectionTitle: {
+    cardHeaderTitle: {
         fontFamily: "Poppins_700Bold",
-        fontSize: 15,
+        fontSize: 16,
         fontWeight: "700",
         color: "#111827",
+    },
+    cardHeaderSubtitle: {
+        fontFamily: "Poppins_400Regular",
+        fontSize: 12,
+        color: "#6B7280",
+        marginTop: 2,
         marginBottom: 16,
     },
     formGroup: {
@@ -268,29 +1311,303 @@ const styles = StyleSheet.create({
     },
     input: {
         fontFamily: "Poppins_400Regular",
+        fontSize: 13,
         borderWidth: 1,
         borderColor: "#D1D5DB",
         borderRadius: 8,
         paddingHorizontal: 12,
-        height: 42,
-        fontSize: 13,
+        paddingVertical: 10,
+        backgroundColor: "#FFFFFF",
         color: "#111827",
-        backgroundColor: "#F9FAFB",
     },
     saveBtn: {
         flexDirection: "row",
         alignItems: "center",
         justifyContent: "center",
         backgroundColor: "#C8102E",
-        paddingVertical: 11,
         borderRadius: 8,
+        paddingVertical: 12,
         marginTop: 8,
-        gap: 6,
+        gap: 8,
     },
     saveBtnText: {
-        fontFamily: "Poppins_700Bold",
+        fontFamily: "Poppins_600SemiBold",
         color: "#FFFFFF",
         fontSize: 14,
+        fontWeight: "600",
+    },
+    feedbackBanner: {
+        flexDirection: "row",
+        alignItems: "center",
+        padding: 12,
+        borderRadius: 8,
+        marginBottom: 16,
+        gap: 8,
+        borderWidth: 1,
+    },
+    feedbackSuccess: {
+        backgroundColor: "#ECFDF5",
+        borderColor: "#A7F3D0",
+    },
+    feedbackError: {
+        backgroundColor: "#FEF2F2",
+        borderColor: "#FECACA",
+    },
+    feedbackText: {
+        fontFamily: "Poppins_600SemiBold",
+        fontSize: 13,
+        fontWeight: "600",
+        flex: 1,
+    },
+    accessDeniedCard: {
+        backgroundColor: "#FFFFFF",
+        borderRadius: 12,
+        borderWidth: 1,
+        borderColor: "#E5E7EB",
+        padding: 30,
+        alignItems: "center",
+        maxWidth: 600,
+        alignSelf: "center",
+        marginTop: 40,
+    },
+    accessDeniedIconWrapper: {
+        width: 80,
+        height: 80,
+        borderRadius: 40,
+        backgroundColor: "#FEF2F2",
+        alignItems: "center",
+        justifyContent: "center",
+        marginBottom: 16,
+    },
+    accessDeniedTitle: {
+        fontFamily: "Poppins_700Bold",
+        fontSize: 18,
         fontWeight: "700",
+        color: "#111827",
+        marginBottom: 8,
+        textAlign: "center",
+    },
+    accessDeniedDesc: {
+        fontFamily: "Poppins_400Regular",
+        fontSize: 13,
+        color: "#4B5563",
+        textAlign: "center",
+        lineHeight: 20,
+        marginBottom: 20,
+    },
+    backDashboardBtn: {
+        flexDirection: "row",
+        alignItems: "center",
+        backgroundColor: "#C8102E",
+        paddingVertical: 10,
+        paddingHorizontal: 18,
+        borderRadius: 8,
+        gap: 8,
+    },
+    backDashboardBtnText: {
+        fontFamily: "Poppins_600SemiBold",
+        fontSize: 13,
+        fontWeight: "600",
+        color: "#FFFFFF",
+    },
+    modalOverlay: {
+        flex: 1,
+        backgroundColor: "rgba(0,0,0,0.5)",
+        alignItems: "center",
+        justifyContent: "center",
+        padding: 20,
+    },
+    modalCard: {
+        backgroundColor: "#FFFFFF",
+        borderRadius: 12,
+        width: "100%",
+        maxWidth: 540,
+        maxHeight: "90%",
+        overflow: "hidden",
+        shadowColor: "#000",
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.15,
+        shadowRadius: 10,
+        elevation: 6,
+    },
+    modalHeader: {
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "space-between",
+        paddingHorizontal: 20,
+        paddingVertical: 16,
+        borderBottomWidth: 1,
+        borderBottomColor: "#E5E7EB",
+    },
+    modalHeaderTitleRow: {
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 12,
+    },
+    modalIconWrap: {
+        width: 36,
+        height: 36,
+        borderRadius: 18,
+        backgroundColor: "#FEF2F2",
+        alignItems: "center",
+        justifyContent: "center",
+    },
+    modalTitle: {
+        fontFamily: "Poppins_700Bold",
+        fontSize: 15,
+        fontWeight: "700",
+        color: "#111827",
+    },
+    modalSubtitle: {
+        fontFamily: "Poppins_400Regular",
+        fontSize: 11,
+        color: "#6B7280",
+    },
+    modalErrorBox: {
+        flexDirection: "row",
+        alignItems: "center",
+        backgroundColor: "#FEF2F2",
+        padding: 10,
+        marginHorizontal: 20,
+        marginTop: 14,
+        borderRadius: 6,
+        gap: 6,
+        borderWidth: 1,
+        borderColor: "#FECACA",
+    },
+    modalErrorText: {
+        fontFamily: "Poppins_500Medium",
+        fontSize: 12,
+        color: "#DC2626",
+        flex: 1,
+    },
+    modalBody: {
+        padding: 20,
+    },
+    modalFormGroup: {
+        marginBottom: 16,
+    },
+    modalLabel: {
+        fontFamily: "Poppins_600SemiBold",
+        fontSize: 12.5,
+        fontWeight: "600",
+        color: "#374151",
+        marginBottom: 6,
+    },
+    modalInput: {
+        fontFamily: "Poppins_400Regular",
+        fontSize: 13,
+        borderWidth: 1,
+        borderColor: "#D1D5DB",
+        borderRadius: 8,
+        paddingHorizontal: 12,
+        paddingVertical: 9,
+        backgroundColor: "#FFFFFF",
+        color: "#111827",
+    },
+    passwordWrapper: {
+        flexDirection: "row",
+        alignItems: "center",
+        borderWidth: 1,
+        borderColor: "#D1D5DB",
+        borderRadius: 8,
+        backgroundColor: "#FFFFFF",
+        paddingHorizontal: 12,
+    },
+    passwordInput: {
+        flex: 1,
+        fontFamily: "Poppins_400Regular",
+        fontSize: 13,
+        paddingVertical: 9,
+        color: "#111827",
+    },
+    eyeBtn: {
+        padding: 6,
+    },
+    helperText: {
+        fontFamily: "Poppins_400Regular",
+        fontSize: 11,
+        color: "#6B7280",
+        marginTop: 4,
+    },
+    roleGrid: {
+        gap: 10,
+    },
+    roleOptionCard: {
+        borderWidth: 1,
+        borderColor: "#E5E7EB",
+        borderRadius: 8,
+        padding: 12,
+        backgroundColor: "#F9FAFB",
+    },
+    roleOptionCardSuperActive: {
+        borderColor: "#7C3AED",
+        backgroundColor: "#F5F3FF",
+    },
+    roleOptionCardAdminActive: {
+        borderColor: "#2563EB",
+        backgroundColor: "#EFF6FF",
+    },
+    roleOptionCardDisabled: {
+        opacity: 0.5,
+    },
+    roleOptionHeader: {
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 8,
+        marginBottom: 4,
+    },
+    roleOptionTitle: {
+        fontFamily: "Poppins_700Bold",
+        fontSize: 13,
+        fontWeight: "700",
+        color: "#374151",
+        flex: 1,
+    },
+    roleOptionDesc: {
+        fontFamily: "Poppins_400Regular",
+        fontSize: 11,
+        color: "#6B7280",
+        lineHeight: 16,
+    },
+    modalFooter: {
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "flex-end",
+        paddingHorizontal: 20,
+        paddingVertical: 14,
+        borderTopWidth: 1,
+        borderTopColor: "#E5E7EB",
+        backgroundColor: "#F9FAFB",
+        gap: 10,
+    },
+    cancelModalBtn: {
+        paddingVertical: 9,
+        paddingHorizontal: 14,
+        borderRadius: 8,
+        backgroundColor: "#FFFFFF",
+        borderWidth: 1,
+        borderColor: "#D1D5DB",
+    },
+    cancelModalBtnText: {
+        fontFamily: "Poppins_600SemiBold",
+        fontSize: 13,
+        fontWeight: "600",
+        color: "#4B5563",
+    },
+    submitModalBtn: {
+        flexDirection: "row",
+        alignItems: "center",
+        backgroundColor: "#C8102E",
+        paddingVertical: 9,
+        paddingHorizontal: 16,
+        borderRadius: 8,
+        gap: 6,
+    },
+    submitModalBtnText: {
+        fontFamily: "Poppins_600SemiBold",
+        fontSize: 13,
+        fontWeight: "600",
+        color: "#FFFFFF",
     },
 });

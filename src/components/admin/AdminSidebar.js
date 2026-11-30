@@ -72,6 +72,14 @@ const MENU_ITEMS = [
 
 export default function AdminSidebar({ adminUser, onClose, onLogout }) {
     const pathname = usePathname();
+    const isSuperAdmin = adminUser?.role === "super_admin";
+
+    const visibleMenuItems = MENU_ITEMS.filter((item) => {
+        if (item.path === "/admin/settings") {
+            return isSuperAdmin;
+        }
+        return true;
+    });
 
     const handleNavigation = (path) => {
         if (onClose) onClose();
@@ -116,7 +124,7 @@ export default function AdminSidebar({ adminUser, onClose, onLogout }) {
                 showsVerticalScrollIndicator={false}
             >
                 <Text style={styles.sectionHeader}>MENU UTAMA</Text>
-                {MENU_ITEMS.map((item) => {
+                {visibleMenuItems.map((item) => {
                     const isActive = pathname === item.path || pathname.startsWith(item.path + "/");
                     return (
                         <TouchableOpacity
@@ -148,7 +156,7 @@ export default function AdminSidebar({ adminUser, onClose, onLogout }) {
             {/* USER & LOGOUT SECTION */}
             <View style={styles.footerSection}>
                 <View style={styles.userCard}>
-                    <View style={styles.avatar}>
+                    <View style={[styles.avatar, isSuperAdmin && styles.avatarSuper]}>
                         <Text style={styles.avatarText}>
                             {(adminUser?.nama || "A").charAt(0).toUpperCase()}
                         </Text>
@@ -157,9 +165,19 @@ export default function AdminSidebar({ adminUser, onClose, onLogout }) {
                         <Text style={styles.userName} numberOfLines={1}>
                             {adminUser?.nama || "Administrator"}
                         </Text>
-                        <Text style={styles.userRole} numberOfLines={1}>
+                        <Text style={styles.userEmail} numberOfLines={1}>
                             {adminUser?.email || "admin@autocare.com"}
                         </Text>
+                        <View style={[styles.rolePill, isSuperAdmin ? styles.rolePillSuper : styles.rolePillAdmin]}>
+                            <Ionicons
+                                name={isSuperAdmin ? "shield-checkmark" : "person"}
+                                size={10}
+                                color={isSuperAdmin ? "#7C3AED" : "#2563EB"}
+                            />
+                            <Text style={[styles.rolePillText, isSuperAdmin ? styles.rolePillTextSuper : styles.rolePillTextAdmin]}>
+                                {isSuperAdmin ? "Super Admin" : "Admin"}
+                            </Text>
+                        </View>
                     </View>
                 </View>
 
@@ -298,6 +316,9 @@ const styles = StyleSheet.create({
         justifyContent: "center",
         marginRight: 10,
     },
+    avatarSuper: {
+        backgroundColor: "#7C3AED",
+    },
     avatarText: {
         fontFamily: "Poppins_700Bold",
         color: "#FFFFFF",
@@ -313,10 +334,46 @@ const styles = StyleSheet.create({
         fontWeight: "700",
         color: "#1F2937",
     },
+    userEmail: {
+        fontFamily: "Poppins_400Regular",
+        fontSize: 11,
+        color: "#6B7280",
+    },
     userRole: {
         fontFamily: "Poppins_400Regular",
         fontSize: 11,
         color: "#6B7280",
+    },
+    rolePill: {
+        flexDirection: "row",
+        alignItems: "center",
+        alignSelf: "flex-start",
+        paddingHorizontal: 6,
+        paddingVertical: 1,
+        borderRadius: 4,
+        gap: 3,
+        marginTop: 3,
+    },
+    rolePillSuper: {
+        backgroundColor: "#F5F3FF",
+        borderWidth: 1,
+        borderColor: "#DDD6FE",
+    },
+    rolePillAdmin: {
+        backgroundColor: "#EFF6FF",
+        borderWidth: 1,
+        borderColor: "#BFDBFE",
+    },
+    rolePillText: {
+        fontFamily: "Poppins_700Bold",
+        fontSize: 9.5,
+        fontWeight: "700",
+    },
+    rolePillTextSuper: {
+        color: "#7C3AED",
+    },
+    rolePillTextAdmin: {
+        color: "#2563EB",
     },
     logoutBtn: {
         flexDirection: "row",

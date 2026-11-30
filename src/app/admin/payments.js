@@ -228,16 +228,21 @@ export default function AdminPaymentsScreen() {
                         }
                     >
                         <View style={styles.card}>
-                            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                            <ScrollView
+                                horizontal
+                                showsHorizontalScrollIndicator={false}
+                                style={styles.tableScroll}
+                                contentContainerStyle={styles.tableScrollContent}
+                            >
                                 <View style={styles.table}>
                                     <View style={styles.tableHeader}>
-                                        <Text style={[styles.th, { width: 150 }]}>ORDER ID</Text>
-                                        <Text style={[styles.th, { width: 130 }]}>KODE BOOKING</Text>
-                                        <Text style={[styles.th, { width: 160 }]}>PELANGGAN</Text>
-                                        <Text style={[styles.th, { width: 120 }]}>NOMINAL</Text>
-                                        <Text style={[styles.th, { width: 120 }]}>METODE</Text>
-                                        <Text style={[styles.th, { width: 140 }]}>STATUS</Text>
-                                        <Text style={[styles.th, { width: 120, textAlign: "center" }]}>
+                                        <Text style={[styles.th, styles.colOrderId]}>ORDER ID</Text>
+                                        <Text style={[styles.th, styles.colKode]}>KODE BOOKING</Text>
+                                        <Text style={[styles.th, styles.colPelanggan]}>PELANGGAN</Text>
+                                        <Text style={[styles.th, styles.colNominal]}>NOMINAL</Text>
+                                        <Text style={[styles.th, styles.colMetode]}>METODE</Text>
+                                        <Text style={[styles.th, styles.colStatus]}>STATUS</Text>
+                                        <Text style={[styles.th, styles.colAksi, { textAlign: "center" }]}>
                                             AKSI
                                         </Text>
                                     </View>
@@ -256,7 +261,7 @@ export default function AdminPaymentsScreen() {
 
                                             return (
                                                 <View key={p.id} style={styles.tableRow}>
-                                                    <View style={{ width: 150 }}>
+                                                    <View style={styles.colOrderId}>
                                                         <Text style={styles.orderIdText} numberOfLines={1}>
                                                             {p.order_id || `#PAY-${p.id}`}
                                                         </Text>
@@ -265,11 +270,11 @@ export default function AdminPaymentsScreen() {
                                                         </Text>
                                                     </View>
 
-                                                    <Text style={[styles.tdBold, { width: 130 }]}>
+                                                    <Text style={[styles.tdBold, styles.colKode]}>
                                                         #{p.kode_booking || "-"}
                                                     </Text>
 
-                                                    <View style={{ width: 160 }}>
+                                                    <View style={styles.colPelanggan}>
                                                         <Text style={styles.tdBold} numberOfLines={1}>
                                                             {p.nama_pelanggan || "-"}
                                                         </Text>
@@ -278,25 +283,25 @@ export default function AdminPaymentsScreen() {
                                                         </Text>
                                                     </View>
 
-                                                    <Text style={[styles.tdBold, { width: 120, color: "#111827" }]}>
+                                                    <Text style={[styles.tdBold, styles.colNominal, { color: "#111827" }]}>
                                                         {formatCurrency(p.gross_amount)}
                                                     </Text>
 
-                                                    <View style={{ width: 120 }}>
+                                                    <View style={styles.colMetode}>
                                                         <AdminStatusBadge
                                                             status={p.metode_pembayaran}
                                                             type="method"
                                                         />
                                                     </View>
 
-                                                    <View style={{ width: 140 }}>
+                                                    <View style={styles.colStatus}>
                                                         <AdminStatusBadge
                                                             status={p.status_verifikasi || p.transaction_status}
                                                             type="payment"
                                                         />
                                                     </View>
 
-                                                    <View style={[styles.actionCell, { width: 120 }]}>
+                                                    <View style={[styles.actionCell, styles.colAksi]}>
                                                         <TouchableOpacity
                                                             style={[
                                                                 styles.actionBtn,
@@ -451,9 +456,16 @@ export default function AdminPaymentsScreen() {
 
                                 {selectedPayment.verified_at ? (
                                     <View style={styles.verifiedMetaBox}>
-                                        <Ionicons name="checkmark-done" size={16} color="#15803D" />
+                                        <Ionicons name="shield-checkmark" size={16} color="#15803D" />
                                         <Text style={styles.verifiedMetaText}>
-                                            Diverifikasi oleh: {selectedPayment.verified_by_nama || "Administrator"} pada {formatDate(selectedPayment.verified_at)}
+                                            Diverifikasi oleh:{" "}
+                                            <Text style={{ fontWeight: "700" }}>{selectedPayment.verified_by_nama || "Administrator"}</Text>
+                                            {selectedPayment.verified_by_role ? (
+                                                <Text style={{ color: selectedPayment.verified_by_role === "super_admin" ? "#7C3AED" : "#2563EB", fontWeight: "700" }}>
+                                                    {" "}({selectedPayment.verified_by_role === "super_admin" ? "Super Admin" : "Admin"})
+                                                </Text>
+                                            ) : null}
+                                            {" • "}{formatDate(selectedPayment.verified_at)}
                                         </Text>
                                     </View>
                                 ) : null}
@@ -568,6 +580,9 @@ const styles = StyleSheet.create({
     container: {
         flex: 1,
         padding: 20,
+        width: "100%",
+        minWidth: 0,
+        boxSizing: "border-box",
     },
     tabContainer: {
         marginBottom: 16,
@@ -635,9 +650,12 @@ const styles = StyleSheet.create({
     },
     scrollArea: {
         flex: 1,
+        width: "100%",
     },
     scrollContent: {
         paddingBottom: 24,
+        width: "100%",
+        flexGrow: 1,
     },
     centerContainer: {
         flex: 1,
@@ -651,17 +669,30 @@ const styles = StyleSheet.create({
         borderWidth: 1,
         borderColor: "#E5E7EB",
         overflow: "hidden",
+        width: "100%",
+        boxSizing: "border-box",
+    },
+    tableScroll: {
+        width: "100%",
+    },
+    tableScrollContent: {
+        minWidth: "100%",
+        flexGrow: 1,
     },
     table: {
-        minWidth: 950,
+        width: "100%",
+        minWidth: 920,
     },
     tableHeader: {
         flexDirection: "row",
+        alignItems: "center",
+        width: "100%",
         backgroundColor: "#F9FAFB",
         paddingVertical: 12,
         paddingHorizontal: 16,
         borderBottomWidth: 1,
         borderBottomColor: "#E5E7EB",
+        boxSizing: "border-box",
     },
     th: {
         fontFamily: "Poppins_700Bold",
@@ -673,10 +704,47 @@ const styles = StyleSheet.create({
     tableRow: {
         flexDirection: "row",
         alignItems: "center",
+        width: "100%",
         paddingVertical: 12,
         paddingHorizontal: 16,
         borderBottomWidth: 1,
         borderBottomColor: "#F3F4F6",
+        boxSizing: "border-box",
+    },
+    colOrderId: {
+        flex: 1.4,
+        minWidth: 140,
+        paddingRight: 10,
+    },
+    colKode: {
+        flex: 1.3,
+        minWidth: 130,
+        paddingRight: 10,
+    },
+    colPelanggan: {
+        flex: 1.6,
+        minWidth: 155,
+        paddingRight: 10,
+    },
+    colNominal: {
+        flex: 1.2,
+        minWidth: 115,
+        paddingRight: 10,
+    },
+    colMetode: {
+        flex: 1.1,
+        minWidth: 110,
+        paddingRight: 10,
+    },
+    colStatus: {
+        flex: 1.3,
+        minWidth: 130,
+        paddingRight: 10,
+    },
+    colAksi: {
+        flex: 1.1,
+        minWidth: 110,
+        justifyContent: "center",
     },
     orderIdText: {
         fontFamily: "Poppins_600SemiBold",

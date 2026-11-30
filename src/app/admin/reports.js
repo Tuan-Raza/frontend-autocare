@@ -145,33 +145,38 @@ export default function AdminReportsScreen() {
                                     Belum ada catatan transaksi pada tahun {selectedYear}.
                                 </Text>
                             ) : (
-                                <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                                <ScrollView
+                                    horizontal
+                                    showsHorizontalScrollIndicator={false}
+                                    style={styles.tableScroll}
+                                    contentContainerStyle={styles.tableScrollContent}
+                                >
                                     <View style={styles.table}>
                                         <View style={styles.tableHeader}>
-                                            <Text style={[styles.th, { width: 140 }]}>BULAN</Text>
-                                            <Text style={[styles.th, { width: 120 }]}>TOTAL BOOKING</Text>
-                                            <Text style={[styles.th, { width: 110 }]}>SELESAI</Text>
-                                            <Text style={[styles.th, { width: 110 }]}>BATAL</Text>
-                                            <Text style={[styles.th, { width: 160, textAlign: "right" }]}>
+                                            <Text style={[styles.th, styles.colBulan]}>BULAN</Text>
+                                            <Text style={[styles.th, styles.colTotalBooking]}>TOTAL BOOKING</Text>
+                                            <Text style={[styles.th, styles.colSelesai]}>SELESAI</Text>
+                                            <Text style={[styles.th, styles.colBatal]}>BATAL</Text>
+                                            <Text style={[styles.th, styles.colPendapatan, { textAlign: "right" }]}>
                                                 TOTAL PENDAPATAN
                                             </Text>
                                         </View>
 
                                         {reportData.monthly.map((m) => (
                                             <View key={m.bulan} style={styles.tableRow}>
-                                                <Text style={[styles.tdBold, { width: 140 }]}>
+                                                <Text style={[styles.tdBold, styles.colBulan]}>
                                                     {MONTH_NAMES[m.bulan - 1] || `Bulan ${m.bulan}`}
                                                 </Text>
-                                                <Text style={[styles.td, { width: 120 }]}>
+                                                <Text style={[styles.td, styles.colTotalBooking]}>
                                                     {m.total_booking} order
                                                 </Text>
-                                                <Text style={[styles.tdBold, { width: 110, color: "#059669" }]}>
+                                                <Text style={[styles.tdBold, styles.colSelesai, { color: "#059669" }]}>
                                                     {m.booking_selesai}
                                                 </Text>
-                                                <Text style={[styles.tdBold, { width: 110, color: "#DC2626" }]}>
+                                                <Text style={[styles.tdBold, styles.colBatal, { color: "#DC2626" }]}>
                                                     {m.booking_batal}
                                                 </Text>
-                                                <Text style={[styles.tdBold, { width: 160, textAlign: "right", color: "#C8102E" }]}>
+                                                <Text style={[styles.tdBold, styles.colPendapatan, { textAlign: "right", color: "#C8102E" }]}>
                                                     {formatCurrency(m.total_pendapatan)}
                                                 </Text>
                                             </View>
@@ -185,25 +190,30 @@ export default function AdminReportsScreen() {
                         {reportData?.servicesSummary && reportData.servicesSummary.length > 0 ? (
                             <View style={styles.card}>
                                 <Text style={styles.cardTitle}>Performa Finansial Tiap Layanan</Text>
-                                <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                                <ScrollView
+                                    horizontal
+                                    showsHorizontalScrollIndicator={false}
+                                    style={styles.tableScroll}
+                                    contentContainerStyle={styles.tableScrollContent}
+                                >
                                     <View style={styles.table}>
                                         <View style={styles.tableHeader}>
-                                            <Text style={[styles.th, { width: 220 }]}>NAMA LAYANAN</Text>
-                                            <Text style={[styles.th, { width: 140 }]}>FREKUENSI ORDER</Text>
-                                            <Text style={[styles.th, { width: 160, textAlign: "right" }]}>
+                                            <Text style={[styles.th, styles.colSvcNama]}>NAMA LAYANAN</Text>
+                                            <Text style={[styles.th, styles.colSvcOrder]}>FREKUENSI ORDER</Text>
+                                            <Text style={[styles.th, styles.colSvcOmset, { textAlign: "right" }]}>
                                                 TOTAL KONTRIBUSI OMSET
                                             </Text>
                                         </View>
 
                                         {reportData.servicesSummary.map((s) => (
                                             <View key={s.id} style={styles.tableRow}>
-                                                <Text style={[styles.tdBold, { width: 220 }]}>
+                                                <Text style={[styles.tdBold, styles.colSvcNama]}>
                                                     {s.nama_layanan}
                                                 </Text>
-                                                <Text style={[styles.td, { width: 140 }]}>
+                                                <Text style={[styles.td, styles.colSvcOrder]}>
                                                     {s.total_order} kali dipesan
                                                 </Text>
-                                                <Text style={[styles.tdBold, { width: 160, textAlign: "right", color: "#059669" }]}>
+                                                <Text style={[styles.tdBold, styles.colSvcOmset, { textAlign: "right", color: "#059669" }]}>
                                                     {formatCurrency(s.total_omset)}
                                                 </Text>
                                             </View>
@@ -223,6 +233,9 @@ const styles = StyleSheet.create({
     container: {
         flex: 1,
         padding: 20,
+        width: "100%",
+        minWidth: 0,
+        boxSizing: "border-box",
     },
     topBar: {
         flexDirection: "row",
@@ -264,9 +277,12 @@ const styles = StyleSheet.create({
     },
     scrollArea: {
         flex: 1,
+        width: "100%",
     },
     scrollContent: {
         paddingBottom: 24,
+        width: "100%",
+        flexGrow: 1,
     },
     centerContainer: {
         flex: 1,
@@ -286,6 +302,8 @@ const styles = StyleSheet.create({
         borderWidth: 1,
         borderColor: "#E5E7EB",
         marginBottom: 20,
+        width: "100%",
+        boxSizing: "border-box",
     },
     cardTitle: {
         fontFamily: "Poppins_700Bold",
@@ -294,16 +312,27 @@ const styles = StyleSheet.create({
         color: "#111827",
         marginBottom: 14,
     },
+    tableScroll: {
+        width: "100%",
+    },
+    tableScrollContent: {
+        minWidth: "100%",
+        flexGrow: 1,
+    },
     table: {
+        width: "100%",
         minWidth: 640,
     },
     tableHeader: {
         flexDirection: "row",
+        alignItems: "center",
+        width: "100%",
         backgroundColor: "#F9FAFB",
         paddingVertical: 10,
         paddingHorizontal: 12,
         borderBottomWidth: 1,
         borderBottomColor: "#E5E7EB",
+        boxSizing: "border-box",
     },
     th: {
         fontFamily: "Poppins_700Bold",
@@ -315,10 +344,50 @@ const styles = StyleSheet.create({
     tableRow: {
         flexDirection: "row",
         alignItems: "center",
+        width: "100%",
         paddingVertical: 12,
         paddingHorizontal: 12,
         borderBottomWidth: 1,
         borderBottomColor: "#F3F4F6",
+        boxSizing: "border-box",
+    },
+    colBulan: {
+        flex: 1.5,
+        minWidth: 130,
+        paddingRight: 10,
+    },
+    colTotalBooking: {
+        flex: 1.3,
+        minWidth: 110,
+        paddingRight: 10,
+    },
+    colSelesai: {
+        flex: 1.1,
+        minWidth: 90,
+        paddingRight: 10,
+    },
+    colBatal: {
+        flex: 1.1,
+        minWidth: 90,
+        paddingRight: 10,
+    },
+    colPendapatan: {
+        flex: 1.8,
+        minWidth: 150,
+    },
+    colSvcNama: {
+        flex: 2.5,
+        minWidth: 200,
+        paddingRight: 10,
+    },
+    colSvcOrder: {
+        flex: 1.5,
+        minWidth: 130,
+        paddingRight: 10,
+    },
+    colSvcOmset: {
+        flex: 1.8,
+        minWidth: 150,
     },
     td: {
         fontFamily: "Poppins_400Regular",
