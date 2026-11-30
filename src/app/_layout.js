@@ -3,6 +3,8 @@ import { Stack } from "expo-router";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { useFonts } from "expo-font";
 import Ionicons from "@expo/vector-icons/Ionicons";
+import { NotificationProvider } from "../context/NotificationContext";
+import NotificationBanner from "../components/NotificationBanner";
 
 import {
     Poppins_400Regular,
@@ -38,18 +40,20 @@ export default function RootLayout() {
 
     return (
         <SafeAreaProvider>
-            <Stack
-                screenOptions={{
-                    headerShown: false,
-                    // Default transisi untuk sub-page/detail: slide dari kanan, reverse slide saat kembali
-                    animation: "slide_from_right",
-                    animationDuration: 280,
-                    gestureEnabled: true,
-                    contentStyle: {
-                        backgroundColor: "#FFFFFF",
-                    },
-                }}
-            >
+            <NotificationProvider>
+                <NotificationBanner />
+                <Stack
+                    screenOptions={{
+                        headerShown: false,
+                        // Default transisi untuk sub-page/detail: slide dari kanan, reverse slide saat kembali
+                        animation: "slide_from_right",
+                        animationDuration: 280,
+                        gestureEnabled: true,
+                        contentStyle: {
+                            backgroundColor: "#FFFFFF",
+                        },
+                    }}
+                >
                 {/* ========================================================= */}
                 {/* 1. SPLASH & AUTH SCREENS                                 */}
                 {/* ========================================================= */}
@@ -262,6 +266,7 @@ export default function RootLayout() {
                     }}
                 />
             </Stack>
+            </NotificationProvider>
         </SafeAreaProvider>
     );
 }

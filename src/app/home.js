@@ -25,6 +25,7 @@ import DesktopSidebar from "../components/DesktopSidebar";
 import { API_URL } from "../config";
 import { getPhotoUrl } from "../utils/photo";
 import { getCarImage } from "./carImages";
+import { useNotification } from "../context/NotificationContext";
 
 
 export default function Home() {
@@ -47,6 +48,7 @@ export default function Home() {
     const [kendaraan, setKendaraan] = useState([]);
     const [profilePhoto, setProfilePhoto] = useState(null);
     const [imageError, setImageError] = useState(false);
+    const { unreadCount } = useNotification();
 
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
@@ -320,24 +322,22 @@ export default function Home() {
                             {/* NOTIFICATION */}
 
                             <TouchableOpacity
-                                style={
-                                    styles.desktopNotification
-                                }
+                                style={styles.desktopNotification}
                                 activeOpacity={0.8}
+                                onPress={() => router.push("/notifikasi")}
                             >
-
                                 <Ionicons
                                     name="notifications-outline"
                                     size={22}
                                     color="#333333"
                                 />
-
-                                <View
-                                    style={
-                                        styles.notificationDot
-                                    }
-                                />
-
+                                {unreadCount > 0 && (
+                                    <View style={styles.notificationBadge}>
+                                        <Text style={styles.notificationBadgeText}>
+                                            {unreadCount > 99 ? "99+" : unreadCount}
+                                        </Text>
+                                    </View>
+                                )}
                             </TouchableOpacity>
 
 
@@ -1284,24 +1284,22 @@ export default function Home() {
 
                         {/* NOTIFIKASI */}
                         <TouchableOpacity
-                            style={
-                                styles.notificationButton
-                            }
+                            style={styles.notificationButton}
                             activeOpacity={0.8}
+                            onPress={() => router.push("/notifikasi")}
                         >
-
                             <Ionicons
                                 name="notifications-outline"
                                 size={21}
                                 color="#222222"
                             />
-
-                            <View
-                                style={
-                                    styles.notificationDot
-                                }
-                            />
-
+                            {unreadCount > 0 && (
+                                <View style={styles.notificationBadge}>
+                                    <Text style={styles.notificationBadgeText}>
+                                        {unreadCount > 99 ? "99+" : unreadCount}
+                                    </Text>
+                                </View>
+                            )}
                         </TouchableOpacity>
 
                         {/* AVATAR PROFIL */}
@@ -2898,6 +2896,26 @@ const styles = StyleSheet.create({
         marginTop: 3,
     },
 
+    notificationBadge: {
+        position: "absolute",
+        top: -4,
+        right: -4,
+        minWidth: 18,
+        height: 18,
+        borderRadius: 9,
+        backgroundColor: "#F20D18",
+        paddingHorizontal: 4,
+        justifyContent: "center",
+        alignItems: "center",
+        borderWidth: 1.5,
+        borderColor: "#FFFFFF",
+    },
+    notificationBadgeText: {
+        color: "#FFFFFF",
+        fontSize: 10,
+        fontWeight: "700",
+        textAlign: "center",
+    },
     notificationButton: {
         width: 36,
         height: 36,

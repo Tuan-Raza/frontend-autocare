@@ -11,6 +11,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { router } from "expo-router";
 import { getPhotoUrl } from "../utils/photo";
+import { useNotification } from "../context/NotificationContext";
 
 // =========================================================
 // MENU CONFIGURATION (STANDAR TERPUSAT)
@@ -45,6 +46,13 @@ const SIDEBAR_MENUS = [
         inactiveIcon: "receipt-outline",
     },
     {
+        id: "notifikasi",
+        title: "Notifikasi",
+        route: "/notifikasi",
+        activeIcon: "notifications",
+        inactiveIcon: "notifications-outline",
+    },
+    {
         id: "lokasi-bengkel",
         title: "Lokasi Bengkel",
         route: "/lokasi-bengkel",
@@ -67,6 +75,7 @@ export function SidebarItem({
     icon,
     title,
     active = false,
+    badgeCount = 0,
     onPress,
 }) {
     const [isHovered, setIsHovered] = useState(false);
@@ -98,6 +107,13 @@ export function SidebarItem({
             >
                 {title}
             </Text>
+            {badgeCount > 0 && (
+                <View style={styles.badgeContainer}>
+                    <Text style={styles.badgeText}>
+                        {badgeCount > 99 ? "99+" : badgeCount}
+                    </Text>
+                </View>
+            )}
         </TouchableOpacity>
     );
 }
@@ -113,6 +129,7 @@ export default function DesktopSidebar({
 }) {
     const [storedUser, setStoredUser] = useState(null);
     const [imageError, setImageError] = useState(false);
+    const { unreadCount } = useNotification();
 
     // Muat session user jika tidak dipass via props
     useEffect(() => {
@@ -196,6 +213,9 @@ export default function DesktopSidebar({
                                 }
                                 title={menu.title}
                                 active={isActive}
+                                badgeCount={
+                                    menu.id === "notifikasi" ? unreadCount : 0
+                                }
                                 onPress={() =>
                                     handleNavigate(menu.route, isActive)
                                 }
@@ -386,6 +406,21 @@ const styles = StyleSheet.create({
         color: "#CDAAAA",
         fontSize: 10,
         marginTop: 2,
+    },
+    badgeContainer: {
+        marginLeft: "auto",
+        backgroundColor: "#F20D18",
+        minWidth: 20,
+        height: 20,
+        borderRadius: 10,
+        paddingHorizontal: 6,
+        justifyContent: "center",
+        alignItems: "center",
+    },
+    badgeText: {
+        color: "#FFFFFF",
+        fontSize: 10.5,
+        fontWeight: "700",
     },
     sidebarCopyright: {
         fontFamily: "Poppins_400Regular",
