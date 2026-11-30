@@ -9,7 +9,8 @@ export default function AdminIndex() {
         const check = async () => {
             const admin = await adminApi.getStoredAdmin();
             if (!isMounted) return;
-            if (admin && admin.role === "admin") {
+            const adminRole = String(admin?.role || "").trim().toLowerCase();
+            if (admin && (adminRole === "admin" || adminRole === "super_admin")) {
                 router.replace("/admin/dashboard");
             } else {
                 router.replace("/login");

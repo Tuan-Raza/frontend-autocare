@@ -44,7 +44,8 @@ export default function Login() {
                 try {
                     const parsed = JSON.parse(userData);
                     if (parsed && (parsed.id || parsed.email)) {
-                        if (parsed.role === "admin") {
+                        const storedRole = String(parsed.role || "").trim().toLowerCase();
+                        if (storedRole === "admin" || storedRole === "super_admin") {
                             router.replace("/admin/dashboard");
                         } else {
                             router.replace("/home");
@@ -115,11 +116,12 @@ export default function Login() {
             }
 
             // Pengalihan berdasarkan role akun yang terverifikasi backend
-            if (data.user.role === "admin") {
+            const userRole = String(data.user.role || "").trim().toLowerCase();
+            if (userRole === "admin" || userRole === "super_admin") {
                 if (data.token) {
                     await AsyncStorage.setItem("autocare_admin_token", data.token);
                 }
-                await AsyncStorage.setItem("autocare_admin_user", JSON.stringify(data.user));
+                await AsyncStorage.setItem("autocare_admin_user", JSON.stringify({ ...data.user, role: userRole }));
                 router.replace("/admin/dashboard");
             } else {
                 // Bersihkan sesi admin lama jika login sebagai user biasa
