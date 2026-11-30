@@ -1,56 +1,80 @@
-# Welcome to your Expo app 👋
+# AutoCare Mobile App (Expo / React Native)
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Aplikasi mobile AutoCare menggunakan React Native, Expo, dan Expo Router.
 
-## Get started
+Repository GitHub: `https://github.com/Tuan-Raza/frontend-autocare.git`
 
-1. Install dependencies
+---
 
+## 1. Cara Pasang dari GitHub ke VS Code
+
+1. Buka **VS Code**.
+2. Tekan `Ctrl + Shift + P`, ketik **`Git: Clone`**, lalu tekan `Enter`.
+3. Masukkan URL repository:
+   ```text
+   https://github.com/Tuan-Raza/frontend-autocare.git
+   ```
+4. Pilih folder tujuan di komputer (misalnya `C:\laragon\www\AutoCare_Lengkap\AutoCareApp`), lalu klik **Open** saat VS Code menawarkan membuka foldernya.
+   *(Atau lewat terminal: `git clone https://github.com/Tuan-Raza/frontend-autocare.git AutoCareApp`)*
+5. Buka terminal di VS Code (`Ctrl + ` `), lalu install dependensi:
    ```bash
    npm install
    ```
 
-2. Start the app
+> **Mengambil update terbaru dari GitHub:**
+> ```bash
+> git pull origin main
+> ```
 
+---
+
+## 2. Cara Menjalankan
+
+### Prasyarat
+- **Node.js** sudah terinstall.
+- Aplikasi **Expo Go** di HP Android/iOS (atau **Android Emulator**).
+- Server **backend** AutoCare sudah berjalan.
+
+### Langkah-langkah
+1. Pastikan terminal berada di dalam folder `AutoCareApp`, lalu jalankan:
    ```bash
    npx expo start
    ```
+   *(atau `npm start`)*
+2. Pilih cara membuka aplikasi dari menu terminal Expo:
+   - **HP fisik (Expo Go):** Pastikan HP dan laptop berada di **Wi-Fi yang sama**, lalu scan QR code yang muncul di terminal menggunakan aplikasi Expo Go.
+   - **Android Emulator:** Tekan tombol `a` di terminal (atau jalankan `npm run android`).
+   - **Web Browser:** Tekan tombol `w` di terminal (atau jalankan `npm run web`).
 
-In the output, you'll find options to open the app in a
+> **Tips Koneksi ke Backend:** Jika dijalankan dari HP fisik lewat Expo Go, pastikan base URL API di aplikasi menggunakan **IP Wi-Fi laptop** (misalnya `http://192.168.x.x:5000`), bukan `localhost`.
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
+### Perintah Tambahan
+- Cek linting kode:
+  ```bash
+  npm run lint
+  ```
 
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
+---
 
-## Get a fresh project
+## 3. Cara Upload / Push Perubahan ke GitHub
 
-When you're ready, run:
+Pastikan terminal berada di dalam folder `AutoCareApp`:
 
 ```bash
-npm run reset-project
+# 1. Cek file yang berubah
+git status
+
+# 2. Masukkan semua perubahan ke staging
+git add .
+
+# 3. Simpan commit dengan pesan yang jelas
+git commit -m "deskripsi perubahan"
+
+# 4. (Opsional) Tarik update terbaru jika ada perubahan di GitHub
+git pull origin main
+
+# 5. Upload ke GitHub
+git push origin main
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
-
-### Other setup steps
-
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
-
-## Learn more
-
-To learn more about developing your project with Expo, look at the following resources:
-
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
-
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+> **Catatan:** Folder `node_modules/` dan file `.env` lokal tidak perlu di-push ke GitHub.
