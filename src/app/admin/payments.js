@@ -17,6 +17,7 @@ import AdminLayout from "../../components/admin/AdminLayout";
 import AdminStatusBadge from "../../components/admin/AdminStatusBadge";
 import { API_URL } from "../../config";
 import { adminApi } from "../../services/adminApi";
+import { printServiceInvoice } from "../../utils/adminExportUtils";
 
 const RED = "#C8102E";
 
@@ -39,10 +40,31 @@ export default function AdminPaymentsScreen() {
     const [selectedPayment, setSelectedPayment] = useState(null);
     const [verifyNote, setVerifyNote] = useState("");
     const [actionLoading, setActionLoading] = useState(false);
+    const [printingInvoice, setPrintingInvoice] = useState(false);
     const [isProofZoomed, setIsProofZoomed] = useState(false);
 
     // Feedback banner
     const [feedback, setFeedback] = useState(null);
+
+    const handlePrintPaymentInvoice = async (payment) => {
+        if (!payment?.booking_id) {
+            showFeedback("error", "ID booking untuk transaksi ini tidak tersedia.");
+            return;
+        }
+        try {
+            setPrintingInvoice(true);
+            const res = await adminApi.getInvoiceDetail(payment.booking_id);
+            if (res.success && res.data) {
+                printServiceInvoice(res.data);
+            } else {
+                showFeedback("error", res.message || "Gagal memuat data faktur servis");
+            }
+        } catch (err) {
+            showFeedback("error", err.message || "Gagal mencetak faktur servis");
+        } finally {
+            setPrintingInvoice(false);
+        }
+    };
 
     const showFeedback = (type, message) => {
         setFeedback({ type, message });
@@ -491,6 +513,24 @@ export default function AdminPaymentsScreen() {
 
                         {/* FOOTER ACTIONS */}
                         <View style={styles.modalFooter}>
+                            {selectedPayment?.booking_id ? (
+                                <TouchableOpacity
+                                    style={styles.invoiceBtn}
+                                    onPress={() => handlePrintPaymentInvoice(selectedPayment)}
+                                    disabled={printingInvoice}
+                                    activeOpacity={0.8}
+                                >
+                                    {printingInvoice ? (
+                                        <ActivityIndicator size="small" color="#C8102E" />
+                                    ) : (
+                                        <>
+                                            <Ionicons name="print-outline" size={16} color="#C8102E" />
+                                            <Text style={styles.invoiceBtnText}>Cetak Faktur</Text>
+                                        </>
+                                    )}
+                                </TouchableOpacity>
+                            ) : null}
+
                             {selectedPayment && selectedPayment.status_verifikasi === "menunggu_verifikasi" ? (
                                 <>
                                     <TouchableOpacity
@@ -1057,6 +1097,24 @@ const styles = StyleSheet.create({
         fontFamily: "Poppins_600SemiBold",
         fontSize: 13,
         color: "#374151",
+    },
+    invoiceBtn: {
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 6,
+        backgroundColor: "#FEF2F2",
+        paddingVertical: 10,
+        paddingHorizontal: 14,
+        borderRadius: 8,
+        borderWidth: 1,
+        borderColor: "#FECACA",
+        marginRight: "auto",
+    },
+    invoiceBtnText: {
+        fontFamily: "Poppins_600SemiBold",
+        fontSize: 13,
+        fontWeight: "600",
+        color: "#C8102E",
     },
     zoomModalOverlay: {
         flex: 1,

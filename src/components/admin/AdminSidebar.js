@@ -155,7 +155,16 @@ export default function AdminSidebar({ adminUser, onClose, onLogout }) {
 
             {/* USER & LOGOUT SECTION */}
             <View style={styles.footerSection}>
-                <View style={styles.userCard}>
+                <TouchableOpacity
+                    style={[
+                        styles.userCard,
+                        pathname === "/admin/profile" && styles.userCardActive,
+                    ]}
+                    onPress={() => handleNavigation("/admin/profile")}
+                    activeOpacity={0.75}
+                    accessibilityLabel="Buka halaman Profil Admin"
+                    title="Lihat & Edit Profil Saya"
+                >
                     <View style={[styles.avatar, isSuperAdmin && styles.avatarSuper]}>
                         <Text style={styles.avatarText}>
                             {(adminUser?.nama || "A").charAt(0).toUpperCase()}
@@ -179,7 +188,12 @@ export default function AdminSidebar({ adminUser, onClose, onLogout }) {
                             </Text>
                         </View>
                     </View>
-                </View>
+                    <Ionicons
+                        name="chevron-forward"
+                        size={16}
+                        color={pathname === "/admin/profile" ? "#C8102E" : "#9CA3AF"}
+                    />
+                </TouchableOpacity>
 
                 <TouchableOpacity
                     style={styles.logoutBtn}
@@ -306,6 +320,14 @@ const styles = StyleSheet.create({
         flexDirection: "row",
         alignItems: "center",
         marginBottom: 12,
+        padding: 8,
+        borderRadius: 10,
+        borderWidth: 1,
+        borderColor: "transparent",
+    },
+    userCardActive: {
+        backgroundColor: "#FEF2F2",
+        borderColor: "#FECACA",
     },
     avatar: {
         width: 36,

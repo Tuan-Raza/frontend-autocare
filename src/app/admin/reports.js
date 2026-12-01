@@ -12,6 +12,10 @@ import {
 import AdminLayout from "../../components/admin/AdminLayout";
 import AdminStatCard from "../../components/admin/AdminStatCard";
 import { adminApi } from "../../services/adminApi";
+import {
+    exportAnalyticsReportExcel,
+    exportAnalyticsReportPdf,
+} from "../../utils/adminExportUtils";
 
 const MONTH_NAMES = [
     "Januari", "Februari", "Maret", "April", "Mei", "Juni",
@@ -24,6 +28,49 @@ export default function AdminReportsScreen() {
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
     const [reportData, setReportData] = useState(null);
+    const [workshopProfile, setWorkshopProfile] = useState({});
+    const [feedback, setFeedback] = useState(null);
+
+    const showFeedback = (type, message) => {
+        setFeedback({ type, message });
+        setTimeout(() => setFeedback(null), 3500);
+    };
+
+    useEffect(() => {
+        adminApi
+            .getWorkshopProfile()
+            .then((res) => {
+                if (res.success && res.data) {
+                    setWorkshopProfile(res.data);
+                }
+            })
+            .catch(() => {});
+    }, []);
+
+    const handleDownloadExcel = () => {
+        if (!reportData) {
+            showFeedback("error", "Data laporan belum tersedia untuk diekspor.");
+            return;
+        }
+        const ok = exportAnalyticsReportExcel(
+            { ...reportData, year: selectedYear },
+            workshopProfile
+        );
+        if (ok) {
+            showFeedback("success", `Laporan Analitik Tahun ${selectedYear} (.xlsx) berhasil diunduh!`);
+        }
+    };
+
+    const handleDownloadPdf = () => {
+        if (!reportData) {
+            showFeedback("error", "Data laporan belum tersedia untuk diekspor.");
+            return;
+        }
+        exportAnalyticsReportPdf(
+            { ...reportData, year: selectedYear },
+            workshopProfile
+        );
+    };
 
     const loadReports = useCallback(async () => {
         try {
@@ -62,27 +109,75 @@ export default function AdminReportsScreen() {
             refreshing={refreshing}
         >
             <View style={styles.container}>
-                {/* YEAR SELECTOR */}
+                {/* FEEDBACK BANNER */}
+                {feedback ? (
+                    <View
+                        style={[
+                            styles.feedbackBanner,
+                            feedback.type === "success" ? styles.feedbackSuccess : styles.feedbackError,
+                        ]}
+                    >
+                        <Ionicons
+                            name={feedback.type === "success" ? "checkmark-circle" : "alert-circle"}
+                            size={18}
+                            color={feedback.type === "success" ? "#059669" : "#DC2626"}
+                        />
+                        <Text
+                            style={[
+                                styles.feedbackText,
+                                { color: feedback.type === "success" ? "#065F46" : "#991B1B" },
+                            ]}
+                        >
+                            {feedback.message}
+                        </Text>
+                    </View>
+                ) : null}
+
+                {/* YEAR SELECTOR & EXPORT ACTIONS */}
                 <View style={styles.topBar}>
-                    <Text style={styles.topBarTitle}>Periode Tahun</Text>
-                    <View style={styles.yearRow}>
-                        {[currentYear - 1, currentYear, currentYear + 1].map((yr) => (
-                            <TouchableOpacity
-                                key={yr}
-                                style={[styles.yearChip, selectedYear === yr && styles.yearChipActive]}
-                                onPress={() => setSelectedYear(yr)}
-                                activeOpacity={0.7}
-                            >
-                                <Text
-                                    style={[
-                                        styles.yearChipText,
-                                        selectedYear === yr && styles.yearChipTextActive,
-                                    ]}
+                    <View style={styles.yearFilterGroup}>
+                        <Text style={styles.topBarTitle}>Periode Tahun</Text>
+                        <View style={styles.yearRow}>
+                            {[currentYear - 1, currentYear, currentYear + 1].map((yr) => (
+                                <TouchableOpacity
+                                    key={yr}
+                                    style={[styles.yearChip, selectedYear === yr && styles.yearChipActive]}
+                                    onPress={() => setSelectedYear(yr)}
+                                    activeOpacity={0.7}
                                 >
-                                    {yr}
-                                </Text>
-                            </TouchableOpacity>
-                        ))}
+                                    <Text
+                                        style={[
+                                            styles.yearChipText,
+                                            selectedYear === yr && styles.yearChipTextActive,
+                                        ]}
+                                    >
+                                        {yr}
+                                    </Text>
+                                </TouchableOpacity>
+                            ))}
+                        </View>
+                    </View>
+
+                    <View style={styles.exportActions}>
+                        <TouchableOpacity
+                            style={[styles.exportExcelBtn, loading && { opacity: 0.6 }]}
+                            onPress={handleDownloadExcel}
+                            disabled={loading || !reportData}
+                            activeOpacity={0.8}
+                        >
+                            <Ionicons name="document-text-outline" size={16} color="#065F46" />
+                            <Text style={styles.exportExcelText}>Unduh Excel (.xlsx)</Text>
+                        </TouchableOpacity>
+
+                        <TouchableOpacity
+                            style={[styles.exportPdfBtn, loading && { opacity: 0.6 }]}
+                            onPress={handleDownloadPdf}
+                            disabled={loading || !reportData}
+                            activeOpacity={0.8}
+                        >
+                            <Ionicons name="download-outline" size={16} color="#FFFFFF" />
+                            <Text style={styles.exportPdfText}>Unduh PDF</Text>
+                        </TouchableOpacity>
                     </View>
                 </View>
 
@@ -242,6 +337,74 @@ const styles = StyleSheet.create({
         alignItems: "center",
         justifyContent: "space-between",
         marginBottom: 16,
+        flexWrap: "wrap",
+        gap: 12,
+    },
+    yearFilterGroup: {
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 12,
+        flexWrap: "wrap",
+    },
+    exportActions: {
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 8,
+    },
+    exportExcelBtn: {
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 6,
+        backgroundColor: "#ECFDF5",
+        borderWidth: 1,
+        borderColor: "#A7F3D0",
+        paddingHorizontal: 14,
+        paddingVertical: 8,
+        borderRadius: 8,
+    },
+    exportExcelText: {
+        fontFamily: "Poppins_600SemiBold",
+        fontSize: 12.5,
+        fontWeight: "600",
+        color: "#065F46",
+    },
+    exportPdfBtn: {
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 6,
+        backgroundColor: "#C8102E",
+        paddingHorizontal: 14,
+        paddingVertical: 8,
+        borderRadius: 8,
+    },
+    exportPdfText: {
+        fontFamily: "Poppins_600SemiBold",
+        fontSize: 12.5,
+        fontWeight: "600",
+        color: "#FFFFFF",
+    },
+    feedbackBanner: {
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 8,
+        padding: 12,
+        borderRadius: 8,
+        marginBottom: 14,
+        borderWidth: 1,
+    },
+    feedbackSuccess: {
+        backgroundColor: "#ECFDF5",
+        borderColor: "#A7F3D0",
+    },
+    feedbackError: {
+        backgroundColor: "#FEF2F2",
+        borderColor: "#FECACA",
+    },
+    feedbackText: {
+        fontFamily: "Poppins_600SemiBold",
+        fontSize: 12.5,
+        fontWeight: "600",
+        flex: 1,
     },
     topBarTitle: {
         fontFamily: "Poppins_700Bold",

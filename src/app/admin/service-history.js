@@ -14,6 +14,11 @@ import {
 } from "react-native";
 import AdminLayout from "../../components/admin/AdminLayout";
 import { adminApi } from "../../services/adminApi";
+import {
+    exportServiceHistoryExcel,
+    exportServiceHistoryPdf,
+    printServiceInvoice,
+} from "../../utils/adminExportUtils";
 
 export default function AdminServiceHistoryScreen() {
     const [loading, setLoading] = useState(true);
@@ -22,6 +27,70 @@ export default function AdminServiceHistoryScreen() {
     const [searchQuery, setSearchQuery] = useState("");
     const [selectedDate, setSelectedDate] = useState("");
     const [selectedItem, setSelectedItem] = useState(null);
+    const [workshopProfile, setWorkshopProfile] = useState({});
+    const [printingId, setPrintingId] = useState(null);
+    const [feedback, setFeedback] = useState(null);
+
+    const showFeedback = (type, message) => {
+        setFeedback({ type, message });
+        setTimeout(() => setFeedback(null), 3500);
+    };
+
+    useEffect(() => {
+        adminApi
+            .getWorkshopProfile()
+            .then((res) => {
+                if (res.success && res.data) {
+                    setWorkshopProfile(res.data);
+                }
+            })
+            .catch(() => {});
+    }, []);
+
+    const handlePrintInvoice = async (bookingItem) => {
+        if (!bookingItem?.id) return;
+        try {
+            setPrintingId(bookingItem.id);
+            const res = await adminApi.getInvoiceDetail(bookingItem.id);
+            if (res.success && res.data) {
+                printServiceInvoice(res.data);
+            } else {
+                showFeedback("error", res.message || "Gagal memuat data faktur servis");
+            }
+        } catch (err) {
+            console.error("Print invoice error:", err);
+            showFeedback("error", err.message || "Gagal mencetak faktur servis");
+        } finally {
+            setPrintingId(null);
+        }
+    };
+
+    const handleExportExcel = () => {
+        if (!history || history.length === 0) {
+            showFeedback("error", "Tidak ada data riwayat servis untuk diekspor.");
+            return;
+        }
+        const ok = exportServiceHistoryExcel(
+            history,
+            { date: selectedDate.trim(), q: searchQuery.trim() },
+            workshopProfile
+        );
+        if (ok) {
+            showFeedback("success", "Laporan Riwayat Servis (.xlsx) berhasil diunduh!");
+        }
+    };
+
+    const handleExportPdf = () => {
+        if (!history || history.length === 0) {
+            showFeedback("error", "Tidak ada data riwayat servis untuk diekspor.");
+            return;
+        }
+        exportServiceHistoryPdf(
+            history,
+            { date: selectedDate.trim(), q: searchQuery.trim() },
+            workshopProfile
+        );
+    };
 
     const loadHistory = useCallback(async () => {
         try {
@@ -73,6 +142,30 @@ export default function AdminServiceHistoryScreen() {
             refreshing={refreshing}
         >
             <View style={styles.container}>
+                {/* FEEDBACK BANNER */}
+                {feedback ? (
+                    <View
+                        style={[
+                            styles.feedbackBanner,
+                            feedback.type === "success" ? styles.feedbackSuccess : styles.feedbackError,
+                        ]}
+                    >
+                        <Ionicons
+                            name={feedback.type === "success" ? "checkmark-circle" : "alert-circle"}
+                            size={18}
+                            color={feedback.type === "success" ? "#059669" : "#DC2626"}
+                        />
+                        <Text
+                            style={[
+                                styles.feedbackText,
+                                { color: feedback.type === "success" ? "#065F46" : "#991B1B" },
+                            ]}
+                        >
+                            {feedback.message}
+                        </Text>
+                    </View>
+                ) : null}
+
                 {/* SEARCH BAR & FILTER TANGGAL */}
                 <View style={styles.topBar}>
                     <View style={styles.searchWrapper}>
@@ -91,14 +184,8 @@ export default function AdminServiceHistoryScreen() {
                         ) : null}
                     </View>
 
-                    {/* FILTER TANGGAL SERVIS */}
+                    {/* FILTER TANGGAL SERVIS (SINGLE CLEAN CALENDAR ICON) */}
                     <View style={[styles.dateFilterWrapper, selectedDate ? styles.dateFilterActive : null]}>
-                        <Ionicons
-                            name="calendar-outline"
-                            size={18}
-                            color={selectedDate ? "#C8102E" : "#6B7280"}
-                            style={{ marginRight: 6 }}
-                        />
                         {Platform.OS === "web" ? (
                             <input
                                 type="date"
@@ -114,18 +201,26 @@ export default function AdminServiceHistoryScreen() {
                                     fontSize: "13px",
                                     color: selectedDate ? "#111827" : "#6B7280",
                                     cursor: "pointer",
-                                    paddingTop: "2px",
-                                    paddingBottom: "2px",
+                                    padding: "2px 0",
+                                    minWidth: "130px",
                                 }}
                             />
                         ) : (
-                            <TextInput
-                                style={styles.dateInput}
-                                placeholder="YYYY-MM-DD"
-                                placeholderTextColor="#9CA3AF"
-                                value={selectedDate}
-                                onChangeText={setSelectedDate}
-                            />
+                            <>
+                                <Ionicons
+                                    name="calendar-outline"
+                                    size={18}
+                                    color={selectedDate ? "#C8102E" : "#6B7280"}
+                                    style={{ marginRight: 6 }}
+                                />
+                                <TextInput
+                                    style={styles.dateInput}
+                                    placeholder="YYYY-MM-DD"
+                                    placeholderTextColor="#9CA3AF"
+                                    value={selectedDate}
+                                    onChangeText={setSelectedDate}
+                                />
+                            </>
                         )}
                         {selectedDate ? (
                             <TouchableOpacity
@@ -137,6 +232,29 @@ export default function AdminServiceHistoryScreen() {
                                 <Ionicons name="close-circle" size={16} color="#9CA3AF" />
                             </TouchableOpacity>
                         ) : null}
+                    </View>
+
+                    {/* EXPORT BUTTONS */}
+                    <View style={styles.exportGroup}>
+                        <TouchableOpacity
+                            style={styles.exportExcelBtn}
+                            onPress={handleExportExcel}
+                            activeOpacity={0.8}
+                            title="Unduh Laporan Excel (.xlsx)"
+                        >
+                            <Ionicons name="document-text-outline" size={16} color="#065F46" />
+                            <Text style={styles.exportExcelText}>Excel</Text>
+                        </TouchableOpacity>
+
+                        <TouchableOpacity
+                            style={styles.exportPdfBtn}
+                            onPress={handleExportPdf}
+                            activeOpacity={0.8}
+                            title="Unduh / Cetak Laporan PDF"
+                        >
+                            <Ionicons name="download-outline" size={16} color="#C8102E" />
+                            <Text style={styles.exportPdfText}>PDF</Text>
+                        </TouchableOpacity>
                     </View>
 
                     <View style={styles.countBadge}>
@@ -173,7 +291,7 @@ export default function AdminServiceHistoryScreen() {
                                         <Text style={[styles.th, styles.colTanggal]}>TANGGAL SERVIS</Text>
                                         <Text style={[styles.th, styles.colBiaya]}>BIAYA AKHIR</Text>
                                         <Text style={[styles.th, styles.colAksi, { textAlign: "center" }]}>
-                                            DETAIL
+                                            AKSI
                                         </Text>
                                     </View>
 
@@ -229,8 +347,21 @@ export default function AdminServiceHistoryScreen() {
                                                     <TouchableOpacity
                                                         style={styles.iconBtn}
                                                         onPress={() => setSelectedItem(h)}
+                                                        title="Lihat Detail Servis"
                                                     >
                                                         <Ionicons name="eye-outline" size={17} color="#2563EB" />
+                                                    </TouchableOpacity>
+                                                    <TouchableOpacity
+                                                        style={styles.printIconBtn}
+                                                        onPress={() => handlePrintInvoice(h)}
+                                                        disabled={printingId === h.id}
+                                                        title="Cetak Faktur / Invoice"
+                                                    >
+                                                        {printingId === h.id ? (
+                                                            <ActivityIndicator size="small" color="#C8102E" />
+                                                        ) : (
+                                                            <Ionicons name="print-outline" size={17} color="#C8102E" />
+                                                        )}
                                                     </TouchableOpacity>
                                                 </View>
                                             </View>
@@ -321,6 +452,30 @@ export default function AdminServiceHistoryScreen() {
                                         </View>
                                     </View>
                                 ) : null}
+
+                                <View style={styles.modalFooterActions}>
+                                    <TouchableOpacity
+                                        style={styles.modalCloseActionBtn}
+                                        onPress={() => setSelectedItem(null)}
+                                    >
+                                        <Text style={styles.modalCloseActionText}>Tutup</Text>
+                                    </TouchableOpacity>
+                                    <TouchableOpacity
+                                        style={styles.modalPrintActionBtn}
+                                        onPress={() => handlePrintInvoice(selectedItem)}
+                                        disabled={printingId === selectedItem.id}
+                                        activeOpacity={0.8}
+                                    >
+                                        {printingId === selectedItem.id ? (
+                                            <ActivityIndicator size="small" color="#FFFFFF" />
+                                        ) : (
+                                            <>
+                                                <Ionicons name="print-outline" size={16} color="#FFFFFF" />
+                                                <Text style={styles.modalPrintActionText}>Cetak Faktur / Invoice</Text>
+                                            </>
+                                        )}
+                                    </TouchableOpacity>
+                                </View>
                             </View>
                         ) : null}
                     </View>
@@ -543,11 +698,120 @@ const styles = StyleSheet.create({
         flexDirection: "row",
         alignItems: "center",
         justifyContent: "center",
+        gap: 6,
     },
     iconBtn: {
         padding: 6,
         borderRadius: 6,
         backgroundColor: "#EFF6FF",
+    },
+    printIconBtn: {
+        padding: 6,
+        borderRadius: 6,
+        backgroundColor: "#FEF2F2",
+        borderWidth: 1,
+        borderColor: "#FECACA",
+    },
+    exportGroup: {
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 8,
+    },
+    exportExcelBtn: {
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 6,
+        backgroundColor: "#ECFDF5",
+        borderWidth: 1,
+        borderColor: "#A7F3D0",
+        paddingHorizontal: 12,
+        height: 42,
+        borderRadius: 8,
+    },
+    exportExcelText: {
+        fontFamily: "Poppins_600SemiBold",
+        fontSize: 12.5,
+        fontWeight: "600",
+        color: "#065F46",
+    },
+    exportPdfBtn: {
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 6,
+        backgroundColor: "#FEF2F2",
+        borderWidth: 1,
+        borderColor: "#FECACA",
+        paddingHorizontal: 12,
+        height: 42,
+        borderRadius: 8,
+    },
+    exportPdfText: {
+        fontFamily: "Poppins_600SemiBold",
+        fontSize: 12.5,
+        fontWeight: "600",
+        color: "#C8102E",
+    },
+    feedbackBanner: {
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 8,
+        padding: 12,
+        borderRadius: 8,
+        marginBottom: 14,
+        borderWidth: 1,
+    },
+    feedbackSuccess: {
+        backgroundColor: "#ECFDF5",
+        borderColor: "#A7F3D0",
+    },
+    feedbackError: {
+        backgroundColor: "#FEF2F2",
+        borderColor: "#FECACA",
+    },
+    feedbackText: {
+        fontFamily: "Poppins_600SemiBold",
+        fontSize: 12.5,
+        fontWeight: "600",
+        flex: 1,
+    },
+    modalFooterActions: {
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "flex-end",
+        gap: 10,
+        marginTop: 18,
+        paddingTop: 14,
+        borderTopWidth: 1,
+        borderTopColor: "#E5E7EB",
+    },
+    modalCloseActionBtn: {
+        paddingVertical: 9,
+        paddingHorizontal: 14,
+        borderRadius: 8,
+        backgroundColor: "#F3F4F6",
+        borderWidth: 1,
+        borderColor: "#E5E7EB",
+    },
+    modalCloseActionText: {
+        fontFamily: "Poppins_600SemiBold",
+        fontSize: 13,
+        fontWeight: "600",
+        color: "#4B5563",
+    },
+    modalPrintActionBtn: {
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 6,
+        paddingVertical: 9,
+        paddingHorizontal: 16,
+        borderRadius: 8,
+        backgroundColor: "#C8102E",
+    },
+    modalPrintActionText: {
+        fontFamily: "Poppins_600SemiBold",
+        fontSize: 13,
+        fontWeight: "600",
+        color: "#FFFFFF",
     },
     emptyText: {
         fontFamily: "Poppins_400Regular",

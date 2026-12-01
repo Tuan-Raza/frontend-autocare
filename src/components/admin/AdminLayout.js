@@ -21,6 +21,7 @@ export default function AdminLayout({
     children,
     onRefresh,
     refreshing = false,
+    profileVersion = 0,
 }) {
     const { width } = useWindowDimensions();
     const isMobile = width < 768;
@@ -109,7 +110,7 @@ export default function AdminLayout({
         return () => {
             isMounted = false;
         };
-    }, []);
+    }, [profileVersion]);
 
     if (authChecking) {
         return (

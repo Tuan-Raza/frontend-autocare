@@ -75,7 +75,7 @@ export const adminApi = {
                 const parsed = JSON.parse(rawAdmin);
                 const role = String(parsed?.role || "").trim().toLowerCase();
                 if (parsed && (role === "admin" || role === "super_admin")) return { ...parsed, role };
-            } catch (_) {}
+            } catch (_) { }
         }
         const rawUser = await AsyncStorage.getItem("autocare_user");
         if (rawUser) {
@@ -83,7 +83,7 @@ export const adminApi = {
                 const parsed = JSON.parse(rawUser);
                 const role = String(parsed?.role || "").trim().toLowerCase();
                 if (parsed && (role === "admin" || role === "super_admin")) return { ...parsed, role };
-            } catch (_) {}
+            } catch (_) { }
         }
         return null;
     },
@@ -229,6 +229,43 @@ export const adminApi = {
         const url = `${API_URL}/api/admin/service-history${query ? `?${query}` : ""}`;
         const response = await fetch(url, { method: "GET", headers });
         return handleResponse(response);
+    },
+
+    async getInvoiceDetail(bookingId) {
+        const headers = await getAuthHeaders();
+        const response = await fetch(`${API_URL}/api/admin/invoice/${bookingId}`, {
+            method: "GET",
+            headers,
+        });
+        return handleResponse(response);
+    },
+
+    async getWorkshopProfile() {
+        const headers = await getAuthHeaders();
+        const response = await fetch(`${API_URL}/api/admin/workshop-profile`, {
+            method: "GET",
+            headers,
+        });
+        return handleResponse(response);
+    },
+
+    async updateOwnProfile(data) {
+        const headers = await getAuthHeaders();
+        const response = await fetch(`${API_URL}/api/admin/profile`, {
+            method: "PUT",
+            headers,
+            body: JSON.stringify(data),
+        });
+        const result = await handleResponse(response);
+        if (result.success && result.admin) {
+            await AsyncStorage.setItem("autocare_admin_user", JSON.stringify(result.admin));
+            await AsyncStorage.setItem("autocare_user", JSON.stringify(result.admin));
+            if (result.token) {
+                await AsyncStorage.setItem("autocare_admin_token", result.token);
+                await AsyncStorage.setItem("autocare_token", result.token);
+            }
+        }
+        return result;
     },
 
     // ----------------------------------------------------

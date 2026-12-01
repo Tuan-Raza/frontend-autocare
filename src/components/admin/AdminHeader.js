@@ -1,4 +1,5 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
+import { router, usePathname } from "expo-router";
 import React from "react";
 import {
     Image,
@@ -20,8 +21,16 @@ export default function AdminHeader({
     onLogout,
 }) {
     const { width } = useWindowDimensions();
+    const pathname = usePathname();
     const isMobile = width < 768;
     const isSuperAdmin = adminUser?.role === "super_admin";
+    const isProfilePage = pathname === "/admin/profile";
+
+    const handleOpenProfile = () => {
+        if (!isProfilePage) {
+            router.push("/admin/profile");
+        }
+    };
 
     return (
         <View style={[styles.headerContainer, isMobile && styles.headerContainerMobile]}>
@@ -99,8 +108,14 @@ export default function AdminHeader({
                         </TouchableOpacity>
                     ) : null}
 
-                    {/* ADMIN PROFILE AVATAR / BADGE */}
-                    <View style={styles.profileBadge}>
+                    {/* ADMIN PROFILE AVATAR / BADGE (CLICKABLE -> /admin/profile) */}
+                    <TouchableOpacity
+                        style={[styles.profileBadge, isProfilePage && styles.profileBadgeActive]}
+                        onPress={handleOpenProfile}
+                        activeOpacity={0.75}
+                        accessibilityLabel="Buka halaman Profil Admin"
+                        title="Lihat & Edit Profil Saya"
+                    >
                         <View style={[styles.headerAvatar, isSuperAdmin && styles.headerAvatarSuper]}>
                             <Text style={styles.headerAvatarText}>
                                 {(adminUser?.nama || "A").charAt(0).toUpperCase()}
@@ -126,7 +141,15 @@ export default function AdminHeader({
                                 </View>
                             </View>
                         ) : null}
-                    </View>
+                        {!isMobile ? (
+                            <Ionicons
+                                name="chevron-forward"
+                                size={15}
+                                color={isProfilePage ? "#C8102E" : "#9CA3AF"}
+                                style={{ marginLeft: 2 }}
+                            />
+                        ) : null}
+                    </TouchableOpacity>
                 </View>
             </View>
 
@@ -254,6 +277,15 @@ const styles = StyleSheet.create({
     profileBadge: {
         flexDirection: "row",
         alignItems: "center",
+        paddingHorizontal: 10,
+        paddingVertical: 5,
+        borderRadius: 10,
+        borderWidth: 1,
+        borderColor: "transparent",
+    },
+    profileBadgeActive: {
+        backgroundColor: "#FEF2F2",
+        borderColor: "#FECACA",
     },
     headerAvatar: {
         width: 34,

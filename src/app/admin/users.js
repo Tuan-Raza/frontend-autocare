@@ -63,11 +63,16 @@ export default function AdminUsersScreen() {
 
     const loadUsers = useCallback(async () => {
         try {
-            const params = {};
+            const params = { role: "user" };
             if (searchQuery.trim()) params.q = searchQuery.trim();
             const res = await adminApi.getUsers(params);
             if (res.success) {
-                setUsers(res.data);
+                // Pastikan hanya akun pelanggan (bukan admin/super_admin) yang tampil
+                const customerOnly = (res.data || []).filter((u) => {
+                    const r = String(u.role || "user").trim().toLowerCase();
+                    return r !== "admin" && r !== "super_admin";
+                });
+                setUsers(customerOnly);
             }
         } catch (err) {
             console.error("Load users error:", err);
@@ -612,6 +617,8 @@ export default function AdminUsersScreen() {
                                         onChangeText={setAddEmail}
                                         keyboardType="email-address"
                                         autoCapitalize="none"
+                                        autoComplete="off"
+                                        autoCorrect={false}
                                     />
                                 </View>
                                 <View style={styles.formGroup}>
@@ -621,6 +628,8 @@ export default function AdminUsersScreen() {
                                         placeholder="Minimal 6 karakter"
                                         placeholderTextColor="#9CA3AF"
                                         secureTextEntry
+                                        autoComplete="new-password"
+                                        textContentType="newPassword"
                                         value={addPassword}
                                         onChangeText={setAddPassword}
                                     />
@@ -632,6 +641,8 @@ export default function AdminUsersScreen() {
                                         placeholder="08123456789"
                                         placeholderTextColor="#9CA3AF"
                                         keyboardType="phone-pad"
+                                        autoComplete="off"
+                                        autoCorrect={false}
                                         value={addPhone}
                                         onChangeText={setAddPhone}
                                     />

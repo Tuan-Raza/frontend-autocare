@@ -5,6 +5,7 @@ import {
     ActivityIndicator,
     Modal,
     Platform,
+    Pressable,
     RefreshControl,
     ScrollView,
     StyleSheet,
@@ -33,6 +34,7 @@ export default function AdminSettingsScreen() {
     const [admins, setAdmins] = useState([]);
     const [adminModalVisible, setAdminModalVisible] = useState(false);
     const [editingAdmin, setEditingAdmin] = useState(null); // null = create, object = edit
+    const [modalSessionKey, setModalSessionKey] = useState(0);
 
     // Form inputs for Admin (Create / Edit)
     const [formNama, setFormNama] = useState("");
@@ -122,16 +124,28 @@ export default function AdminSettingsScreen() {
         loadData();
     };
 
+    // Close Modal cleanly
+    const handleCloseAdminModal = () => {
+        if (formSubmitting) return;
+        setAdminModalVisible(false);
+        setFormError("");
+        setShowPassword(false);
+    };
+
     // Open Modal for Create
     const handleOpenCreateModal = () => {
         setEditingAdmin(null);
         setFormNama("");
         setFormEmail("");
+        setFormPhone("");
         setFormPassword("");
         setFormRole("admin");
         setFormCabang("AutoCare Cikarang");
+        setFormStatus("aktif");
         setShowPassword(false);
         setFormError("");
+        setFormSubmitting(false);
+        setModalSessionKey((k) => k + 1);
         setAdminModalVisible(true);
     };
 
@@ -147,18 +161,54 @@ export default function AdminSettingsScreen() {
         setFormStatus(admin.status || (admin.is_active === 0 ? "nonaktif" : "aktif"));
         setShowPassword(false);
         setFormError("");
+        setFormSubmitting(false);
+        setModalSessionKey((k) => k + 1);
         setAdminModalVisible(true);
     };
 
     // Submit Create or Edit Admin
     const handleSaveAdmin = async () => {
-        if (!formNama.trim() || !formEmail.trim()) {
-            setFormError("Nama lengkap dan email wajib diisi.");
+        const cleanNama = formNama.trim();
+        const cleanEmail = formEmail.trim().toLowerCase();
+        const cleanPhone = formPhone.trim();
+        const cleanPassword = formPassword.trim();
+        const cleanCabang = formCabang.trim() || "AutoCare Cikarang";
+
+        if (!cleanNama || cleanNama.length < 2) {
+            setFormError("Nama lengkap wajib diisi (minimal 2 karakter).");
             return;
         }
 
-        if (!editingAdmin && !formPassword.trim()) {
-            setFormError("Password sementara wajib diisi untuk admin baru.");
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        if (!cleanEmail || !emailRegex.test(cleanEmail)) {
+            setFormError("Format email administrator tidak valid.");
+            return;
+        }
+
+        if (cleanPhone) {
+            const digitsOnly = cleanPhone.replace(/[\s\-+()]/g, "");
+            if (!/^\d{8,15}$/.test(digitsOnly)) {
+                setFormError("Nomor Handphone / WhatsApp harus berupa angka valid (8–15 digit).");
+                return;
+            }
+        }
+
+        if (!editingAdmin) {
+            if (!cleanPassword) {
+                setFormError("Password sementara wajib diisi untuk administrator baru.");
+                return;
+            }
+            if (cleanPassword.length < 6) {
+                setFormError("Password sementara minimal 6 karakter.");
+                return;
+            }
+        } else if (cleanPassword && cleanPassword.length < 6) {
+            setFormError("Password baru minimal 6 karakter.");
+            return;
+        }
+
+        if (formRole !== "super_admin" && formRole !== "admin") {
+            setFormError("Hak akses (role) tidak valid.");
             return;
         }
 
@@ -169,21 +219,23 @@ export default function AdminSettingsScreen() {
             if (editingAdmin) {
                 // Update
                 const payload = {
-                    nama: formNama.trim(),
-                    email: formEmail.trim(),
-                    no_hp: formPhone.trim(),
+                    nama: cleanNama,
+                    email: cleanEmail,
+                    no_hp: cleanPhone,
                     role: formRole,
-                    cabang_bengkel: formCabang.trim(),
+                    cabang_bengkel: cleanCabang,
                     status: formStatus,
                     is_active: formStatus === "aktif" ? 1 : 0,
                 };
-                if (formPassword.trim()) {
-                    payload.password = formPassword.trim();
+                if (cleanPassword) {
+                    payload.password = cleanPassword;
                 }
 
                 const res = await adminApi.updateAdmin(editingAdmin.id, payload);
                 if (res.success) {
+                    setFormSubmitting(false);
                     setAdminModalVisible(false);
+                    setFormPassword("");
                     showFeedback("success", res.message || "Akun admin berhasil diperbarui");
                     loadData();
                 } else {
@@ -192,19 +244,27 @@ export default function AdminSettingsScreen() {
             } else {
                 // Create
                 const payload = {
-                    nama: formNama.trim(),
-                    email: formEmail.trim(),
-                    no_hp: formPhone.trim(),
-                    password: formPassword.trim(),
+                    nama: cleanNama,
+                    email: cleanEmail,
+                    no_hp: cleanPhone,
+                    password: cleanPassword,
                     role: formRole,
-                    cabang_bengkel: formCabang.trim(),
+                    cabang_bengkel: cleanCabang,
                     status: formStatus,
                 };
 
                 const res = await adminApi.createAdmin(payload);
                 if (res.success) {
+                    setFormSubmitting(false);
                     setAdminModalVisible(false);
+                    setFormNama("");
+                    setFormEmail("");
+                    setFormPhone("");
+                    setFormPassword("");
                     showFeedback("success", res.message || "Admin baru berhasil ditambahkan");
+                    if (res.data) {
+                        setAdmins((prev) => [...prev, res.data]);
+                    }
                     loadData();
                 } else {
                     setFormError(res.message || "Gagal membuat admin baru");
@@ -695,10 +755,14 @@ export default function AdminSettingsScreen() {
                 visible={adminModalVisible}
                 transparent={true}
                 animationType="fade"
-                onRequestClose={() => !formSubmitting && setAdminModalVisible(false)}
+                onRequestClose={handleCloseAdminModal}
             >
                 <View style={styles.modalOverlay}>
-                    <View style={styles.modalCard}>
+                    <Pressable
+                        style={StyleSheet.absoluteFill}
+                        onPress={handleCloseAdminModal}
+                    />
+                    <View style={styles.modalCard} key={`admin-form-${modalSessionKey}`}>
                         {/* MODAL HEADER */}
                         <View style={styles.modalHeader}>
                             <View style={styles.modalHeaderTitleRow}>
@@ -709,7 +773,7 @@ export default function AdminSettingsScreen() {
                                         color="#C8102E"
                                     />
                                 </View>
-                                <View>
+                                <View style={{ flexShrink: 1 }}>
                                     <Text style={styles.modalTitle}>
                                         {editingAdmin ? "Edit Akun Administrator" : "Tambah Administrator Baru"}
                                     </Text>
@@ -721,8 +785,10 @@ export default function AdminSettingsScreen() {
                                 </View>
                             </View>
                             <TouchableOpacity
-                                onPress={() => !formSubmitting && setAdminModalVisible(false)}
+                                onPress={handleCloseAdminModal}
                                 disabled={formSubmitting}
+                                style={styles.modalCloseBtn}
+                                activeOpacity={0.7}
                             >
                                 <Ionicons name="close" size={22} color="#6B7280" />
                             </TouchableOpacity>
@@ -737,7 +803,30 @@ export default function AdminSettingsScreen() {
                         ) : null}
 
                         {/* FORM BODY */}
-                        <ScrollView style={styles.modalBody} showsVerticalScrollIndicator={false}>
+                        <ScrollView
+                            style={styles.modalBody}
+                            contentContainerStyle={styles.modalBodyContent}
+                            showsVerticalScrollIndicator={true}
+                            keyboardShouldPersistTaps="handled"
+                        >
+                            {/* Hidden decoy inputs on Web to prevent browser password manager from autofilling Phone & Password */}
+                            {Platform.OS === "web" ? (
+                                <div
+                                    aria-hidden="true"
+                                    style={{
+                                        position: "absolute",
+                                        width: 0,
+                                        height: 0,
+                                        overflow: "hidden",
+                                        opacity: 0,
+                                        pointerEvents: "none",
+                                    }}
+                                >
+                                    <input type="text" name="prevent_autofill_username" autoComplete="username" tabIndex={-1} readOnly value="" />
+                                    <input type="password" name="prevent_autofill_password" autoComplete="current-password" tabIndex={-1} readOnly value="" />
+                                </div>
+                            ) : null}
+
                             {/* NAMA */}
                             <View style={styles.modalFormGroup}>
                                 <Text style={styles.modalLabel}>
@@ -747,8 +836,14 @@ export default function AdminSettingsScreen() {
                                     style={styles.modalInput}
                                     placeholder="Contoh: Budi Santoso"
                                     placeholderTextColor="#9CA3AF"
+                                    autoComplete="off"
+                                    autoCorrect={false}
+                                    textContentType="none"
                                     value={formNama}
-                                    onChangeText={setFormNama}
+                                    onChangeText={(val) => {
+                                        setFormNama(val);
+                                        if (formError) setFormError("");
+                                    }}
                                 />
                             </View>
 
@@ -763,8 +858,14 @@ export default function AdminSettingsScreen() {
                                     placeholderTextColor="#9CA3AF"
                                     keyboardType="email-address"
                                     autoCapitalize="none"
+                                    autoComplete="off"
+                                    autoCorrect={false}
+                                    textContentType="none"
                                     value={formEmail}
-                                    onChangeText={setFormEmail}
+                                    onChangeText={(val) => {
+                                        setFormEmail(val);
+                                        if (formError) setFormError("");
+                                    }}
                                 />
                             </View>
 
@@ -773,11 +874,20 @@ export default function AdminSettingsScreen() {
                                 <Text style={styles.modalLabel}>Nomor Handphone / WhatsApp</Text>
                                 <TextInput
                                     style={styles.modalInput}
-                                    placeholder="08123456789"
+                                    placeholder="Contoh: 081234567890"
                                     placeholderTextColor="#9CA3AF"
                                     keyboardType="phone-pad"
+                                    autoCapitalize="none"
+                                    autoComplete="off"
+                                    autoCorrect={false}
+                                    textContentType="none"
                                     value={formPhone}
-                                    onChangeText={setFormPhone}
+                                    onChangeText={(val) => {
+                                        // Hanya izinkan karakter nomor telepon yang valid
+                                        const sanitized = val.replace(/[^0-9+\-\s]/g, "");
+                                        setFormPhone(sanitized);
+                                        if (formError) setFormError("");
+                                    }}
                                 />
                             </View>
 
@@ -793,8 +903,15 @@ export default function AdminSettingsScreen() {
                                         placeholder={editingAdmin ? "Kosongkan jika tidak diubah" : "Minimal 6 karakter"}
                                         placeholderTextColor="#9CA3AF"
                                         secureTextEntry={!showPassword}
+                                        autoComplete="new-password"
+                                        autoCorrect={false}
+                                        autoCapitalize="none"
+                                        textContentType="newPassword"
                                         value={formPassword}
-                                        onChangeText={setFormPassword}
+                                        onChangeText={(val) => {
+                                            setFormPassword(val);
+                                            if (formError) setFormError("");
+                                        }}
                                     />
                                     <TouchableOpacity
                                         style={styles.eyeBtn}
@@ -973,7 +1090,7 @@ export default function AdminSettingsScreen() {
                         <View style={styles.modalFooter}>
                             <TouchableOpacity
                                 style={styles.cancelModalBtn}
-                                onPress={() => setAdminModalVisible(false)}
+                                onPress={handleCloseAdminModal}
                                 disabled={formSubmitting}
                             >
                                 <Text style={styles.cancelModalBtnText}>Batal</Text>
@@ -1509,6 +1626,7 @@ const styles = StyleSheet.create({
         width: "100%",
         maxWidth: 540,
         maxHeight: "90%",
+        flexShrink: 1,
         overflow: "hidden",
         shadowColor: "#000",
         shadowOffset: { width: 0, height: 4 },
@@ -1529,6 +1647,12 @@ const styles = StyleSheet.create({
         flexDirection: "row",
         alignItems: "center",
         gap: 12,
+        flex: 1,
+        paddingRight: 10,
+    },
+    modalCloseBtn: {
+        padding: 6,
+        borderRadius: 8,
     },
     modalIconWrap: {
         width: 36,
@@ -1568,7 +1692,11 @@ const styles = StyleSheet.create({
         flex: 1,
     },
     modalBody: {
+        flexShrink: 1,
+    },
+    modalBodyContent: {
         padding: 20,
+        paddingBottom: 24,
     },
     modalFormGroup: {
         marginBottom: 16,
