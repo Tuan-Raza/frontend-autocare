@@ -72,7 +72,7 @@ const MENU_ITEMS = [
 
 export default function AdminSidebar({ adminUser, onClose, onLogout }) {
     const pathname = usePathname();
-    const isSuperAdmin = adminUser?.role === "super_admin";
+    const isSuperAdmin = String(adminUser?.role || "").trim().toLowerCase() === "super_admin";
 
     const visibleMenuItems = MENU_ITEMS.filter((item) => {
         if (item.path === "/admin/settings") {

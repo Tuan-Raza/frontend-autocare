@@ -16,6 +16,7 @@ import {
 import AdminConfirmModal from "../../components/admin/AdminConfirmModal";
 import AdminLayout from "../../components/admin/AdminLayout";
 import AdminStatusBadge from "../../components/admin/AdminStatusBadge";
+import BookingFloatingToast from "../../components/admin/BookingFloatingToast";
 import { adminApi } from "../../services/adminApi";
 
 const STATUS_FILTERS = [
@@ -51,8 +52,24 @@ export default function AdminBookingsScreen() {
     const [deleteTargetBooking, setDeleteTargetBooking] = useState(null);
     const [deleting, setDeleting] = useState(false);
 
-    // Feedback banner
+    // Feedback banner (untuk notifikasi lain selain 3 floating toast khusus)
     const [feedback, setFeedback] = useState(null);
+
+    // Floating Toast Notification (KHUSUS Salin Kode Booking, Konfirmasi Booking, dan Proses Booking)
+    const [floatingToast, setFloatingToast] = useState({
+        visible: false,
+        message: "",
+        key: 0,
+    });
+
+    const showFloatingToast = (message) => {
+        setFeedback(null);
+        setFloatingToast((prev) => ({
+            visible: true,
+            message,
+            key: prev.key + 1,
+        }));
+    };
 
     // Copy booking code state
     const [copiedBookingId, setCopiedBookingId] = useState(null);
@@ -73,12 +90,15 @@ export default function AdminBookingsScreen() {
                 document.body.appendChild(textArea);
                 textArea.focus();
                 textArea.select();
-                document.execCommand("copy");
+                const copied = document.execCommand("copy");
                 document.body.removeChild(textArea);
+                if (!copied) {
+                    throw new Error("Copy command failed");
+                }
             }
 
             setCopiedBookingId(id);
-            showFeedback("success", `Kode booking #${cleanCode} berhasil disalin ke clipboard!`);
+            showFloatingToast("Kode booking berhasil disalin");
 
             setTimeout(() => {
                 setCopiedBookingId((prev) => (prev === id ? null : prev));
@@ -90,6 +110,7 @@ export default function AdminBookingsScreen() {
     };
 
     const showFeedback = (type, message) => {
+        setFloatingToast((prev) => (prev.visible ? { ...prev, visible: false } : prev));
         setFeedback({ type, message });
         setTimeout(() => setFeedback(null), 4000);
     };
@@ -132,7 +153,15 @@ export default function AdminBookingsScreen() {
                 setCancelModalVisible(false);
                 setDetailModalVisible(false);
                 setCancelReason("");
-                showFeedback("success", res.message || `Status booking berhasil diubah menjadi ${newStatus}`);
+                if (newStatus === "dikonfirmasi") {
+                    showFloatingToast("Booking berhasil dikonfirmasi");
+                } else if (newStatus === "diproses") {
+                    showFloatingToast("Booking berhasil diubah menjadi diproses");
+                } else if (newStatus === "selesai") {
+                    showFloatingToast("Booking berhasil diselesaikan");
+                } else {
+                    showFeedback("success", res.message || `Status booking berhasil diubah menjadi ${newStatus}`);
+                }
                 loadBookings();
             } else {
                 showFeedback("error", res.message || "Gagal mengubah status booking");
@@ -633,6 +662,15 @@ export default function AdminBookingsScreen() {
                 loading={deleting}
                 onCancel={() => !deleting && setDeleteModalVisible(false)}
                 onConfirm={confirmDeleteBooking}
+            />
+
+            {/* FLOATING TOAST (KHUSUS SALIN KODE, KONFIRMASI, DAN PROSES BOOKING) */}
+            <BookingFloatingToast
+                visible={floatingToast.visible}
+                message={floatingToast.message}
+                toastKey={floatingToast.key}
+                duration={3500}
+                onDismiss={() => setFloatingToast((prev) => ({ ...prev, visible: false }))}
             />
         </AdminLayout>
     );

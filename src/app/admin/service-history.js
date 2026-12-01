@@ -14,11 +14,7 @@ import {
 } from "react-native";
 import AdminLayout from "../../components/admin/AdminLayout";
 import { adminApi } from "../../services/adminApi";
-import {
-    exportServiceHistoryExcel,
-    exportServiceHistoryPdf,
-    printServiceInvoice,
-} from "../../utils/adminExportUtils";
+import { printServiceInvoice } from "../../utils/adminExportUtils";
 
 export default function AdminServiceHistoryScreen() {
     const [loading, setLoading] = useState(true);
@@ -27,7 +23,6 @@ export default function AdminServiceHistoryScreen() {
     const [searchQuery, setSearchQuery] = useState("");
     const [selectedDate, setSelectedDate] = useState("");
     const [selectedItem, setSelectedItem] = useState(null);
-    const [workshopProfile, setWorkshopProfile] = useState({});
     const [printingId, setPrintingId] = useState(null);
     const [feedback, setFeedback] = useState(null);
 
@@ -35,17 +30,6 @@ export default function AdminServiceHistoryScreen() {
         setFeedback({ type, message });
         setTimeout(() => setFeedback(null), 3500);
     };
-
-    useEffect(() => {
-        adminApi
-            .getWorkshopProfile()
-            .then((res) => {
-                if (res.success && res.data) {
-                    setWorkshopProfile(res.data);
-                }
-            })
-            .catch(() => {});
-    }, []);
 
     const handlePrintInvoice = async (bookingItem) => {
         if (!bookingItem?.id) return;
@@ -63,33 +47,6 @@ export default function AdminServiceHistoryScreen() {
         } finally {
             setPrintingId(null);
         }
-    };
-
-    const handleExportExcel = () => {
-        if (!history || history.length === 0) {
-            showFeedback("error", "Tidak ada data riwayat servis untuk diekspor.");
-            return;
-        }
-        const ok = exportServiceHistoryExcel(
-            history,
-            { date: selectedDate.trim(), q: searchQuery.trim() },
-            workshopProfile
-        );
-        if (ok) {
-            showFeedback("success", "Laporan Riwayat Servis (.xlsx) berhasil diunduh!");
-        }
-    };
-
-    const handleExportPdf = () => {
-        if (!history || history.length === 0) {
-            showFeedback("error", "Tidak ada data riwayat servis untuk diekspor.");
-            return;
-        }
-        exportServiceHistoryPdf(
-            history,
-            { date: selectedDate.trim(), q: searchQuery.trim() },
-            workshopProfile
-        );
     };
 
     const loadHistory = useCallback(async () => {
@@ -232,29 +189,6 @@ export default function AdminServiceHistoryScreen() {
                                 <Ionicons name="close-circle" size={16} color="#9CA3AF" />
                             </TouchableOpacity>
                         ) : null}
-                    </View>
-
-                    {/* EXPORT BUTTONS */}
-                    <View style={styles.exportGroup}>
-                        <TouchableOpacity
-                            style={styles.exportExcelBtn}
-                            onPress={handleExportExcel}
-                            activeOpacity={0.8}
-                            title="Unduh Laporan Excel (.xlsx)"
-                        >
-                            <Ionicons name="document-text-outline" size={16} color="#065F46" />
-                            <Text style={styles.exportExcelText}>Excel</Text>
-                        </TouchableOpacity>
-
-                        <TouchableOpacity
-                            style={styles.exportPdfBtn}
-                            onPress={handleExportPdf}
-                            activeOpacity={0.8}
-                            title="Unduh / Cetak Laporan PDF"
-                        >
-                            <Ionicons name="download-outline" size={16} color="#C8102E" />
-                            <Text style={styles.exportPdfText}>PDF</Text>
-                        </TouchableOpacity>
                     </View>
 
                     <View style={styles.countBadge}>
@@ -711,45 +645,6 @@ const styles = StyleSheet.create({
         backgroundColor: "#FEF2F2",
         borderWidth: 1,
         borderColor: "#FECACA",
-    },
-    exportGroup: {
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 8,
-    },
-    exportExcelBtn: {
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 6,
-        backgroundColor: "#ECFDF5",
-        borderWidth: 1,
-        borderColor: "#A7F3D0",
-        paddingHorizontal: 12,
-        height: 42,
-        borderRadius: 8,
-    },
-    exportExcelText: {
-        fontFamily: "Poppins_600SemiBold",
-        fontSize: 12.5,
-        fontWeight: "600",
-        color: "#065F46",
-    },
-    exportPdfBtn: {
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 6,
-        backgroundColor: "#FEF2F2",
-        borderWidth: 1,
-        borderColor: "#FECACA",
-        paddingHorizontal: 12,
-        height: 42,
-        borderRadius: 8,
-    },
-    exportPdfText: {
-        fontFamily: "Poppins_600SemiBold",
-        fontSize: 12.5,
-        fontWeight: "600",
-        color: "#C8102E",
     },
     feedbackBanner: {
         flexDirection: "row",

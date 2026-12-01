@@ -71,13 +71,19 @@ export default function AdminLayout({
                     setAuthChecking(false);
                 }
 
-                // Verify token with backend
+                // Verify token with backend & sync latest role/profile to AsyncStorage
                 adminApi
                     .getMe()
-                    .then((res) => {
+                    .then(async (res) => {
                         if (isMounted) {
-                            if (res && res.admin && (res.admin.role === "admin" || res.admin.role === "super_admin")) {
-                                setAdminUser(res.admin);
+                            const freshRole = String(res?.admin?.role || "").trim().toLowerCase();
+                            if (res && res.admin && (freshRole === "admin" || freshRole === "super_admin")) {
+                                const normalizedAdmin = { ...res.admin, role: freshRole };
+                                setAdminUser(normalizedAdmin);
+                                try {
+                                    await AsyncStorage.setItem("autocare_admin_user", JSON.stringify(normalizedAdmin));
+                                    await AsyncStorage.setItem("autocare_user", JSON.stringify(normalizedAdmin));
+                                } catch (_) {}
                             } else {
                                 if (userRole && userRole !== "admin" && userRole !== "super_admin") {
                                     router.replace("/home");

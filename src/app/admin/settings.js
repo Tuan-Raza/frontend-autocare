@@ -82,15 +82,17 @@ export default function AdminSettingsScreen() {
             try {
                 const meRes = await adminApi.getMe();
                 if (meRes.success && meRes.admin) {
-                    setCurrentAdmin(meRes.admin);
-                    setIsSuperAdmin(meRes.admin.role === "super_admin");
-                    if (meRes.admin.role !== "super_admin") {
+                    const freshRole = String(meRes.admin.role || "").trim().toLowerCase();
+                    const normalized = { ...meRes.admin, role: freshRole };
+                    setCurrentAdmin(normalized);
+                    setIsSuperAdmin(freshRole === "super_admin");
+                    if (freshRole !== "super_admin") {
                         // Admin biasa tidak boleh mengakses halaman settings
                         setLoading(false);
                         return;
                     }
                 }
-            } catch (_) {}
+            } catch (_) { }
 
             // Load admins list
             const adminsRes = await adminApi.getAdmins();
