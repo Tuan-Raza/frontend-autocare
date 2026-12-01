@@ -1,4 +1,5 @@
 import { router } from "expo-router";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import React, { useEffect, useState } from "react";
 import {
     ActivityIndicator,
@@ -51,8 +52,17 @@ export default function AdminLayout({
         const checkAuth = async () => {
             try {
                 const stored = await adminApi.getStoredAdmin();
+                const rawUser = await AsyncStorage.getItem("autocare_user");
+                const parsedUser = rawUser ? JSON.parse(rawUser) : null;
+                const userRole = String(parsedUser?.role || "").trim().toLowerCase();
+
                 if (!stored || (stored.role !== "admin" && stored.role !== "super_admin")) {
-                    router.replace("/login");
+                    if (userRole && userRole !== "admin" && userRole !== "super_admin") {
+                        // Jika user biasa mencoba membuka URL dashboard admin, arahkan kembali ke Home User
+                        router.replace("/home");
+                    } else {
+                        router.replace("/login");
+                    }
                     return;
                 }
                 if (isMounted) {
@@ -68,16 +78,30 @@ export default function AdminLayout({
                             if (res && res.admin && (res.admin.role === "admin" || res.admin.role === "super_admin")) {
                                 setAdminUser(res.admin);
                             } else {
-                                router.replace("/login");
+                                if (userRole && userRole !== "admin" && userRole !== "super_admin") {
+                                    router.replace("/home");
+                                } else {
+                                    router.replace("/login");
+                                }
                             }
                         }
                     })
                     .catch(() => {
-                        // If token expired or invalid, redirect to unified login
-                        router.replace("/login");
+                        if (userRole && userRole !== "admin" && userRole !== "super_admin") {
+                            router.replace("/home");
+                        } else {
+                            router.replace("/login");
+                        }
                     });
             } catch {
-                router.replace("/login");
+                const rawUser = await AsyncStorage.getItem("autocare_user");
+                const parsedUser = rawUser ? JSON.parse(rawUser) : null;
+                const userRole = String(parsedUser?.role || "").trim().toLowerCase();
+                if (userRole && userRole !== "admin" && userRole !== "super_admin") {
+                    router.replace("/home");
+                } else {
+                    router.replace("/login");
+                }
             }
         };
 

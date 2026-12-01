@@ -37,6 +37,8 @@ export default function AdminSettingsScreen() {
     // Form inputs for Admin (Create / Edit)
     const [formNama, setFormNama] = useState("");
     const [formEmail, setFormEmail] = useState("");
+    const [formPhone, setFormPhone] = useState("");
+    const [formStatus, setFormStatus] = useState("aktif");
     const [formPassword, setFormPassword] = useState("");
     const [formRole, setFormRole] = useState("admin");
     const [formCabang, setFormCabang] = useState("AutoCare Cikarang");
@@ -138,9 +140,11 @@ export default function AdminSettingsScreen() {
         setEditingAdmin(admin);
         setFormNama(admin.nama || "");
         setFormEmail(admin.email || "");
+        setFormPhone(admin.no_hp || admin.kontak || "");
         setFormPassword(""); // Kosongkan password saat edit kecuali ingin diganti
         setFormRole(admin.role || "admin");
         setFormCabang(admin.cabang_bengkel || "AutoCare Cikarang");
+        setFormStatus(admin.status || (admin.is_active === 0 ? "nonaktif" : "aktif"));
         setShowPassword(false);
         setFormError("");
         setAdminModalVisible(true);
@@ -167,8 +171,11 @@ export default function AdminSettingsScreen() {
                 const payload = {
                     nama: formNama.trim(),
                     email: formEmail.trim(),
+                    no_hp: formPhone.trim(),
                     role: formRole,
                     cabang_bengkel: formCabang.trim(),
+                    status: formStatus,
+                    is_active: formStatus === "aktif" ? 1 : 0,
                 };
                 if (formPassword.trim()) {
                     payload.password = formPassword.trim();
@@ -187,9 +194,11 @@ export default function AdminSettingsScreen() {
                 const payload = {
                     nama: formNama.trim(),
                     email: formEmail.trim(),
+                    no_hp: formPhone.trim(),
                     password: formPassword.trim(),
                     role: formRole,
                     cabang_bengkel: formCabang.trim(),
+                    status: formStatus,
                 };
 
                 const res = await adminApi.createAdmin(payload);
@@ -247,7 +256,8 @@ export default function AdminSettingsScreen() {
                 const res = await adminApi.deleteAdmin(targetAdmin.id);
                 if (res.success) {
                     setConfirmModalVisible(false);
-                    showFeedback("success", res.message);
+                    showFeedback("success", res.message || "Akun admin berhasil dihapus");
+                    setAdmins((prev) => prev.filter((a) => Number(a.id) !== Number(targetAdmin.id)));
                     loadData();
                 } else {
                     showFeedback("error", res.message || "Gagal menghapus admin");
@@ -758,6 +768,19 @@ export default function AdminSettingsScreen() {
                                 />
                             </View>
 
+                            {/* NOMOR TELEPON / WHATSAPP */}
+                            <View style={styles.modalFormGroup}>
+                                <Text style={styles.modalLabel}>Nomor Handphone / WhatsApp</Text>
+                                <TextInput
+                                    style={styles.modalInput}
+                                    placeholder="08123456789"
+                                    placeholderTextColor="#9CA3AF"
+                                    keyboardType="phone-pad"
+                                    value={formPhone}
+                                    onChangeText={setFormPhone}
+                                />
+                            </View>
+
                             {/* PASSWORD */}
                             <View style={styles.modalFormGroup}>
                                 <Text style={styles.modalLabel}>
@@ -881,6 +904,69 @@ export default function AdminSettingsScreen() {
                                     onChangeText={setFormCabang}
                                 />
                             </View>
+
+                            {/* STATUS AKUN (AKTIF / NONAKTIF) */}
+                            <View style={styles.modalFormGroup}>
+                                <Text style={styles.modalLabel}>
+                                    Status Akun <Text style={{ color: "#DC2626" }}>*</Text>
+                                </Text>
+                                <View style={styles.statusSelectRow}>
+                                    <TouchableOpacity
+                                        style={[
+                                            styles.statusOption,
+                                            formStatus === "aktif" && styles.statusOptionActive,
+                                        ]}
+                                        onPress={() => setFormStatus("aktif")}
+                                        activeOpacity={0.8}
+                                    >
+                                        <Ionicons
+                                            name="checkmark-circle-outline"
+                                            size={16}
+                                            color={formStatus === "aktif" ? "#059669" : "#6B7280"}
+                                            style={{ marginRight: 6 }}
+                                        />
+                                        <Text
+                                            style={[
+                                                styles.statusOptionText,
+                                                formStatus === "aktif" && { color: "#059669", fontWeight: "700" },
+                                            ]}
+                                        >
+                                            Aktif
+                                        </Text>
+                                    </TouchableOpacity>
+
+                                    <TouchableOpacity
+                                        style={[
+                                            styles.statusOption,
+                                            formStatus === "nonaktif" && styles.statusOptionActive,
+                                            editingAdmin && Number(editingAdmin.id) === Number(currentAdmin?.id) && { opacity: 0.5 },
+                                        ]}
+                                        onPress={() => {
+                                            if (editingAdmin && Number(editingAdmin.id) === Number(currentAdmin?.id)) {
+                                                setFormError("Anda tidak dapat menonaktifkan akun Super Admin Anda sendiri.");
+                                                return;
+                                            }
+                                            setFormStatus("nonaktif");
+                                        }}
+                                        activeOpacity={0.8}
+                                    >
+                                        <Ionicons
+                                            name="ban-outline"
+                                            size={16}
+                                            color={formStatus === "nonaktif" ? "#DC2626" : "#6B7280"}
+                                            style={{ marginRight: 6 }}
+                                        />
+                                        <Text
+                                            style={[
+                                                styles.statusOptionText,
+                                                formStatus === "nonaktif" && { color: "#DC2626", fontWeight: "700" },
+                                            ]}
+                                        >
+                                            Nonaktif
+                                        </Text>
+                                    </TouchableOpacity>
+                                </View>
+                            </View>
                         </ScrollView>
 
                         {/* MODAL FOOTER */}
@@ -928,7 +1014,7 @@ export default function AdminSettingsScreen() {
                 message={
                     confirmAction === "toggle"
                         ? `Apakah Anda yakin ingin ${targetAdmin?.status === "aktif" ? "menonaktifkan" : "mengaktifkan"} akun administrator ${targetAdmin?.nama}?`
-                        : `Apakah Anda yakin ingin menonaktifkan/menghapus akun administrator ${targetAdmin?.nama}? Akun ini tidak akan dapat login lagi ke panel.`
+                        : `Apakah Anda yakin ingin menghapus akun administrator "${targetAdmin?.nama}" secara permanen? Akun ini akan dihapus dari sistem.`
                 }
                 confirmText={confirmAction === "toggle" ? (targetAdmin?.status === "aktif" ? "Ya, Nonaktifkan" : "Ya, Aktifkan") : "Ya, Hapus"}
                 cancelText="Batal"
@@ -1529,6 +1615,32 @@ const styles = StyleSheet.create({
         fontSize: 11,
         color: "#6B7280",
         marginTop: 4,
+    },
+    statusSelectRow: {
+        flexDirection: "row",
+        gap: 10,
+    },
+    statusOption: {
+        flex: 1,
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "center",
+        paddingVertical: 10,
+        paddingHorizontal: 14,
+        borderRadius: 8,
+        borderWidth: 1,
+        borderColor: "#E5E7EB",
+        backgroundColor: "#F9FAFB",
+    },
+    statusOptionActive: {
+        borderColor: "#C8102E",
+        backgroundColor: "#FEF2F2",
+    },
+    statusOptionText: {
+        fontFamily: "Poppins_600SemiBold",
+        fontSize: 12.5,
+        fontWeight: "600",
+        color: "#4B5563",
     },
     roleGrid: {
         gap: 10,

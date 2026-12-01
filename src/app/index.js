@@ -21,8 +21,9 @@ export default function Index() {
                 if (userData) {
                     const parsed = JSON.parse(userData);
                     if (parsed && (parsed.id || parsed.email)) {
-                        if (parsed.role === "admin") {
-                            router.replace("/admin");
+                        const role = String(parsed.role || "").trim().toLowerCase();
+                        if (role === "admin" || role === "super_admin") {
+                            router.replace("/admin/dashboard");
                         } else {
                             router.replace("/home");
                         }

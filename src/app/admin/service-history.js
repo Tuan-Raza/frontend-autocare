@@ -3,6 +3,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import {
     ActivityIndicator,
     Modal,
+    Platform,
     RefreshControl,
     ScrollView,
     StyleSheet,
@@ -19,12 +20,14 @@ export default function AdminServiceHistoryScreen() {
     const [refreshing, setRefreshing] = useState(false);
     const [history, setHistory] = useState([]);
     const [searchQuery, setSearchQuery] = useState("");
+    const [selectedDate, setSelectedDate] = useState("");
     const [selectedItem, setSelectedItem] = useState(null);
 
     const loadHistory = useCallback(async () => {
         try {
             const params = {};
             if (searchQuery.trim()) params.q = searchQuery.trim();
+            if (selectedDate.trim()) params.date = selectedDate.trim();
             const res = await adminApi.getServiceHistory(params);
             if (res.success) {
                 setHistory(res.data);
@@ -35,7 +38,7 @@ export default function AdminServiceHistoryScreen() {
             setLoading(false);
             setRefreshing(false);
         }
-    }, [searchQuery]);
+    }, [searchQuery, selectedDate]);
 
     useEffect(() => {
         const timer = setTimeout(() => {
@@ -70,7 +73,7 @@ export default function AdminServiceHistoryScreen() {
             refreshing={refreshing}
         >
             <View style={styles.container}>
-                {/* SEARCH BAR */}
+                {/* SEARCH BAR & FILTER TANGGAL */}
                 <View style={styles.topBar}>
                     <View style={styles.searchWrapper}>
                         <Ionicons name="search-outline" size={18} color="#9CA3AF" />
@@ -87,6 +90,55 @@ export default function AdminServiceHistoryScreen() {
                             </TouchableOpacity>
                         ) : null}
                     </View>
+
+                    {/* FILTER TANGGAL SERVIS */}
+                    <View style={[styles.dateFilterWrapper, selectedDate ? styles.dateFilterActive : null]}>
+                        <Ionicons
+                            name="calendar-outline"
+                            size={18}
+                            color={selectedDate ? "#C8102E" : "#6B7280"}
+                            style={{ marginRight: 6 }}
+                        />
+                        {Platform.OS === "web" ? (
+                            <input
+                                type="date"
+                                value={selectedDate}
+                                onChange={(e) => setSelectedDate(e.target.value)}
+                                title="Filter berdasarkan Tanggal Servis"
+                                aria-label="Filter berdasarkan Tanggal Servis"
+                                style={{
+                                    border: "none",
+                                    outline: "none",
+                                    backgroundColor: "transparent",
+                                    fontFamily: "inherit",
+                                    fontSize: "13px",
+                                    color: selectedDate ? "#111827" : "#6B7280",
+                                    cursor: "pointer",
+                                    paddingTop: "2px",
+                                    paddingBottom: "2px",
+                                }}
+                            />
+                        ) : (
+                            <TextInput
+                                style={styles.dateInput}
+                                placeholder="YYYY-MM-DD"
+                                placeholderTextColor="#9CA3AF"
+                                value={selectedDate}
+                                onChangeText={setSelectedDate}
+                            />
+                        )}
+                        {selectedDate ? (
+                            <TouchableOpacity
+                                onPress={() => setSelectedDate("")}
+                                style={styles.clearDateBtn}
+                                activeOpacity={0.7}
+                                title="Reset filter tanggal"
+                            >
+                                <Ionicons name="close-circle" size={16} color="#9CA3AF" />
+                            </TouchableOpacity>
+                        ) : null}
+                    </View>
+
                     <View style={styles.countBadge}>
                         <Text style={styles.countBadgeText}>{history.length} Servis Selesai</Text>
                     </View>
@@ -126,7 +178,13 @@ export default function AdminServiceHistoryScreen() {
                                     </View>
 
                                     {history.length === 0 ? (
-                                        <Text style={styles.emptyText}>Belum ada riwayat servis selesai.</Text>
+                                        <Text style={styles.emptyText}>
+                                            {selectedDate
+                                                ? `Tidak ada riwayat servis selesai pada tanggal ${formatDate(selectedDate)}.`
+                                                : searchQuery
+                                                ? `Tidak ditemukan riwayat servis dengan kata kunci "${searchQuery}".`
+                                                : "Belum ada riwayat servis selesai."}
+                                        </Text>
                                     ) : (
                                         history.map((h) => (
                                             <View key={h.id} style={styles.tableRow}>
@@ -286,9 +344,11 @@ const styles = StyleSheet.create({
         justifyContent: "space-between",
         marginBottom: 16,
         gap: 12,
+        flexWrap: "wrap",
     },
     searchWrapper: {
         flex: 1,
+        minWidth: 260,
         flexDirection: "row",
         alignItems: "center",
         backgroundColor: "#FFFFFF",
@@ -305,11 +365,39 @@ const styles = StyleSheet.create({
         fontSize: 13,
         color: "#111827",
     },
+    dateFilterWrapper: {
+        flexDirection: "row",
+        alignItems: "center",
+        backgroundColor: "#FFFFFF",
+        borderWidth: 1,
+        borderColor: "#E5E7EB",
+        borderRadius: 8,
+        paddingHorizontal: 12,
+        height: 42,
+    },
+    dateFilterActive: {
+        borderColor: "#C8102E",
+        backgroundColor: "#FEF2F2",
+    },
+    dateInput: {
+        fontFamily: "Poppins_400Regular",
+        fontSize: 13,
+        color: "#111827",
+        padding: 0,
+        minWidth: 110,
+    },
+    clearDateBtn: {
+        padding: 4,
+        marginLeft: 2,
+    },
     countBadge: {
         backgroundColor: "#D1FAE5",
         paddingHorizontal: 12,
         paddingVertical: 10,
         borderRadius: 8,
+        height: 42,
+        justifyContent: "center",
+        alignItems: "center",
     },
     countBadgeText: {
         fontFamily: "Poppins_700Bold",

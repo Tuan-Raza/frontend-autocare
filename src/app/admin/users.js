@@ -138,8 +138,8 @@ export default function AdminUsersScreen() {
                 email: addEmail.trim(),
                 password: addPassword,
                 no_hp: addPhone.trim(),
-                role: addRole,
-                status: addStatus,
+                role: "user",
+                status: "aktif",
             });
 
             if (res.success) {
@@ -545,44 +545,7 @@ export default function AdminUsersScreen() {
                                     onChangeText={setEditPhone}
                                 />
                             </View>
-                            <View style={styles.formGroup}>
-                                <Text style={styles.formLabel}>Status Akun</Text>
-                                <View style={styles.statusSelectRow}>
-                                    <TouchableOpacity
-                                        style={[
-                                            styles.statusOption,
-                                            editStatus === "aktif" && styles.statusOptionActive,
-                                        ]}
-                                        onPress={() => setEditStatus("aktif")}
-                                    >
-                                        <Text
-                                            style={[
-                                                styles.statusOptionText,
-                                                editStatus === "aktif" && styles.statusOptionTextActive,
-                                            ]}
-                                        >
-                                            Aktif
-                                        </Text>
-                                    </TouchableOpacity>
-                                    <TouchableOpacity
-                                        style={[
-                                            styles.statusOption,
-                                            editStatus === "nonaktif" && styles.statusOptionActive,
-                                        ]}
-                                        onPress={() => setEditStatus("nonaktif")}
-                                    >
-                                        <Text
-                                            style={[
-                                                styles.statusOptionText,
-                                                editStatus === "nonaktif" && styles.statusOptionTextActive,
-                                            ]}
-                                        >
-                                            Nonaktif
-                                        </Text>
-                                    </TouchableOpacity>
-                                </View>
                             </View>
-                        </View>
                         <View style={styles.modalFooter}>
                             <TouchableOpacity
                                 style={styles.cancelBtn}
@@ -692,61 +655,10 @@ export default function AdminUsersScreen() {
                                                 Pelanggan
                                             </Text>
                                         </TouchableOpacity>
-                                        <TouchableOpacity
-                                            style={[
-                                                styles.statusOption,
-                                                addRole === "admin" && styles.statusOptionActive,
-                                            ]}
-                                            onPress={() => setAddRole("admin")}
-                                        >
-                                            <Text
-                                                style={[
-                                                    styles.statusOptionText,
-                                                    addRole === "admin" && styles.statusOptionTextActive,
-                                                ]}
-                                            >
-                                                Admin
-                                            </Text>
-                                        </TouchableOpacity>
+                                        
                                     </View>
                                 </View>
-                                <View style={styles.formGroup}>
-                                    <Text style={styles.formLabel}>Status Akun</Text>
-                                    <View style={styles.statusSelectRow}>
-                                        <TouchableOpacity
-                                            style={[
-                                                styles.statusOption,
-                                                addStatus === "aktif" && styles.statusOptionActive,
-                                            ]}
-                                            onPress={() => setAddStatus("aktif")}
-                                        >
-                                            <Text
-                                                style={[
-                                                    styles.statusOptionText,
-                                                    addStatus === "aktif" && styles.statusOptionTextActive,
-                                                ]}
-                                            >
-                                                Aktif
-                                            </Text>
-                                        </TouchableOpacity>
-                                        <TouchableOpacity
-                                            style={[
-                                                styles.statusOption,
-                                                addStatus === "nonaktif" && styles.statusOptionActive,
-                                            ]}
-                                            onPress={() => setAddStatus("nonaktif")}
-                                        >
-                                            <Text
-                                                style={[
-                                                    styles.statusOptionText,
-                                                    addStatus === "nonaktif" && styles.statusOptionTextActive,
-                                                ]}
-                                            >
-                                                Nonaktif
-                                            </Text>
-                                        </TouchableOpacity>
-                                    </View>
-                                </View>
+                                
                             </View>
                         </ScrollView>
                         <View style={styles.modalFooter}>

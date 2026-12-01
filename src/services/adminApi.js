@@ -73,14 +73,16 @@ export const adminApi = {
         if (rawAdmin) {
             try {
                 const parsed = JSON.parse(rawAdmin);
-                if (parsed && (parsed.role === "admin" || parsed.role === "super_admin")) return parsed;
+                const role = String(parsed?.role || "").trim().toLowerCase();
+                if (parsed && (role === "admin" || role === "super_admin")) return { ...parsed, role };
             } catch (_) {}
         }
         const rawUser = await AsyncStorage.getItem("autocare_user");
         if (rawUser) {
             try {
                 const parsed = JSON.parse(rawUser);
-                if (parsed && (parsed.role === "admin" || parsed.role === "super_admin")) return parsed;
+                const role = String(parsed?.role || "").trim().toLowerCase();
+                if (parsed && (role === "admin" || role === "super_admin")) return { ...parsed, role };
             } catch (_) {}
         }
         return null;

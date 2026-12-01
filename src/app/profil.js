@@ -304,8 +304,17 @@ export default function Profil() {
         try {
             setShowLogoutConfirm(false);
 
-            // Langsung arahkan ke halaman animasi logout.
-            // Halaman logout-animation akan menghapus sesi & redirect ke /login.
+            // Bersihkan seluruh sesi tersimpan
+            await AsyncStorage.multiRemove([
+                "autocare_token",
+                "autocare_user",
+                "autocare_admin_token",
+                "autocare_admin_user",
+                "autocare_profile_photo",
+                "autocare_reset_email",
+            ]);
+
+            // Arahkan ke halaman animasi logout yang akan me-redirect ke /login
             router.replace("/logout-animation");
         } catch (error) {
             console.log(

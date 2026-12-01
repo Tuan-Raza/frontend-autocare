@@ -78,6 +78,13 @@ export default function Home() {
             const parsedUser =
                 JSON.parse(userData);
 
+            // Proteksi Role: Akun Admin tidak boleh membuka Home User
+            const role = String(parsedUser?.role || "").trim().toLowerCase();
+            if (role === "admin" || role === "super_admin") {
+                router.replace("/admin/dashboard");
+                return;
+            }
+
             setUser(parsedUser);
 
 
