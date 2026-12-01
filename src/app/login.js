@@ -44,8 +44,13 @@ export default function Login() {
                 try {
                     const parsed = JSON.parse(userData);
                     if (parsed && (parsed.id || parsed.email)) {
+<<<<<<< HEAD
                         const role = String(parsed.role || "").trim().toLowerCase();
                         if (role === "admin" || role === "super_admin") {
+=======
+                        const storedRole = String(parsed.role || "").trim().toLowerCase();
+                        if (storedRole === "admin" || storedRole === "super_admin") {
+>>>>>>> f980b69588fe4901f953a67b2c020b2ecdb94a91
                             router.replace("/admin/dashboard");
                         } else {
                             router.replace("/home");
@@ -115,15 +120,21 @@ export default function Login() {
                 await AsyncStorage.removeItem("autocare_profile_photo");
             }
 
+<<<<<<< HEAD
             // Pengalihan berdasarkan role akun yang terverifikasi backend dari database
             const role = String(data.user.role || "").trim().toLowerCase();
             const isAdmin = role === "admin" || role === "super_admin";
 
             if (isAdmin) {
+=======
+            // Pengalihan berdasarkan role akun yang terverifikasi backend
+            const userRole = String(data.user.role || "").trim().toLowerCase();
+            if (userRole === "admin" || userRole === "super_admin") {
+>>>>>>> f980b69588fe4901f953a67b2c020b2ecdb94a91
                 if (data.token) {
                     await AsyncStorage.setItem("autocare_admin_token", data.token);
                 }
-                await AsyncStorage.setItem("autocare_admin_user", JSON.stringify(data.user));
+                await AsyncStorage.setItem("autocare_admin_user", JSON.stringify({ ...data.user, role: userRole }));
                 router.replace("/admin/dashboard");
             } else {
                 // Bersihkan sesi admin jika login sebagai user biasa agar tidak tertukar

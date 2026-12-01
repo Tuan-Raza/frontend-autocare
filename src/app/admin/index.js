@@ -8,6 +8,7 @@ export default function AdminIndex() {
     useEffect(() => {
         let isMounted = true;
         const check = async () => {
+<<<<<<< HEAD
             try {
                 const admin = await adminApi.getStoredAdmin();
                 if (!isMounted) return;
@@ -29,6 +30,14 @@ export default function AdminIndex() {
                     } catch (_) {}
                 }
 
+=======
+            const admin = await adminApi.getStoredAdmin();
+            if (!isMounted) return;
+            const adminRole = String(admin?.role || "").trim().toLowerCase();
+            if (admin && (adminRole === "admin" || adminRole === "super_admin")) {
+                router.replace("/admin/dashboard");
+            } else {
+>>>>>>> f980b69588fe4901f953a67b2c020b2ecdb94a91
                 router.replace("/login");
             } catch (_) {
                 if (isMounted) router.replace("/login");
