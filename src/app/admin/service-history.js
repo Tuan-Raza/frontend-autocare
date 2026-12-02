@@ -375,21 +375,7 @@ export default function AdminServiceHistoryScreen() {
                                     >
                                         <Text style={styles.modalCloseActionText}>Tutup</Text>
                                     </TouchableOpacity>
-                                    <TouchableOpacity
-                                        style={styles.modalPrintActionBtn}
-                                        onPress={() => handlePrintInvoice(selectedItem)}
-                                        disabled={printingId === selectedItem.id}
-                                        activeOpacity={0.8}
-                                    >
-                                        {printingId === selectedItem.id ? (
-                                            <ActivityIndicator size="small" color="#FFFFFF" />
-                                        ) : (
-                                            <>
-                                                <Ionicons name="print-outline" size={16} color="#FFFFFF" />
-                                                <Text style={styles.modalPrintActionText}>Cetak Faktur / Invoice</Text>
-                                            </>
-                                        )}
-                                    </TouchableOpacity>
+                                    
                                 </View>
                             </View>
                         ) : null}
