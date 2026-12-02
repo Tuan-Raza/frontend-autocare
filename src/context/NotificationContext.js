@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useRef, useState, useCallback } from "react";
 import { Platform } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { usePathname } from "expo-router";
 import { API_URL } from "../config";
 
 const NotificationContext = createContext({
@@ -28,6 +29,8 @@ export function NotificationProvider({ children }) {
     const sseRef = useRef(null);
     const pollIntervalRef = useRef(null);
     const toastTimeoutRef = useRef(null);
+    const activeTokenRef = useRef(null);
+    const pathname = usePathname();
 
     // =========================================================
     // FETCH NOTIFICATIONS FROM BACKEND
@@ -198,12 +201,41 @@ export function NotificationProvider({ children }) {
     // =========================================================
     // SETUP REAL-TIME SSE STREAM & SMART POLLING
     // =========================================================
+    const teardownRealtime = useCallback(() => {
+        if (sseRef.current) {
+            sseRef.current.close();
+            sseRef.current = null;
+        }
+        if (pollIntervalRef.current) {
+            clearInterval(pollIntervalRef.current);
+            pollIntervalRef.current = null;
+        }
+        activeTokenRef.current = null;
+    }, []);
+
     useEffect(() => {
         let isMounted = true;
 
-        const setupRealtime = async () => {
+        const syncRealtime = async () => {
             const token = await AsyncStorage.getItem("autocare_token");
-            if (!token || !isMounted) return;
+            if (!isMounted) return;
+
+            if (!token) {
+                if (activeTokenRef.current !== null) {
+                    teardownRealtime();
+                    setNotifications([]);
+                    setUnreadCount(0);
+                }
+                setLoading(false);
+                return;
+            }
+
+            if (activeTokenRef.current === token) {
+                return;
+            }
+
+            teardownRealtime();
+            activeTokenRef.current = token;
 
             // 1. Initial full fetch
             fetchNotifications(false);
@@ -249,23 +281,21 @@ export function NotificationProvider({ children }) {
             }, 8000);
         };
 
-        setupRealtime();
+        syncRealtime();
 
         return () => {
             isMounted = false;
-            if (sseRef.current) {
-                sseRef.current.close();
-                sseRef.current = null;
-            }
-            if (pollIntervalRef.current) {
-                clearInterval(pollIntervalRef.current);
-                pollIntervalRef.current = null;
-            }
+        };
+    }, [pathname, fetchNotifications, fetchUnreadCount, teardownRealtime]);
+
+    useEffect(() => {
+        return () => {
+            teardownRealtime();
             if (toastTimeoutRef.current) {
                 clearTimeout(toastTimeoutRef.current);
             }
         };
-    }, [fetchNotifications, fetchUnreadCount]);
+    }, [teardownRealtime]);
 
     return (
         <NotificationContext.Provider
