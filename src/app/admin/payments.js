@@ -15,6 +15,7 @@ import {
 } from "react-native";
 import AdminLayout from "../../components/admin/AdminLayout";
 import AdminStatusBadge from "../../components/admin/AdminStatusBadge";
+import BookingFloatingToast from "../../components/admin/BookingFloatingToast";
 import { API_URL } from "../../config";
 import { adminApi } from "../../services/adminApi";
 import { printServiceInvoice } from "../../utils/adminExportUtils";
@@ -43,8 +44,8 @@ export default function AdminPaymentsScreen() {
     const [printingInvoice, setPrintingInvoice] = useState(false);
     const [isProofZoomed, setIsProofZoomed] = useState(false);
 
-    // Feedback banner
-    const [feedback, setFeedback] = useState(null);
+    // Floating Toast Notification
+    const [toast, setToast] = useState({ visible: false, type: "success", message: "", key: 0 });
 
     const handlePrintPaymentInvoice = async (payment) => {
         if (!payment?.booking_id) {
@@ -67,8 +68,12 @@ export default function AdminPaymentsScreen() {
     };
 
     const showFeedback = (type, message) => {
-        setFeedback({ type, message });
-        setTimeout(() => setFeedback(null), 4000);
+        setToast((prev) => ({
+            visible: true,
+            type,
+            message,
+            key: prev.key + 1,
+        }));
     };
 
     const loadPayments = useCallback(async () => {
@@ -156,41 +161,6 @@ export default function AdminPaymentsScreen() {
             refreshing={refreshing}
         >
             <View style={styles.container}>
-                {/* FEEDBACK BANNER */}
-                {feedback ? (
-                    <View
-                        style={[
-                            styles.feedbackBanner,
-                            feedback.type === "success"
-                                ? styles.feedbackSuccess
-                                : styles.feedbackError,
-                        ]}
-                    >
-                        <Ionicons
-                            name={
-                                feedback.type === "success"
-                                    ? "checkmark-circle"
-                                    : "alert-circle"
-                            }
-                            size={18}
-                            color={feedback.type === "success" ? "#065F46" : "#991B1B"}
-                        />
-                        <Text
-                            style={[
-                                styles.feedbackText,
-                                {
-                                    color:
-                                        feedback.type === "success"
-                                            ? "#065F46"
-                                            : "#991B1B",
-                                },
-                            ]}
-                        >
-                            {feedback.message}
-                        </Text>
-                    </View>
-                ) : null}
-
                 {/* FILTER TABS */}
                 <View style={styles.tabContainer}>
                     <ScrollView horizontal showsHorizontalScrollIndicator={false}>
@@ -612,6 +582,15 @@ export default function AdminPaymentsScreen() {
                     </View>
                 </View>
             </Modal>
+
+            <BookingFloatingToast
+                visible={toast.visible}
+                type={toast.type}
+                message={toast.message}
+                toastKey={toast.key}
+                duration={3500}
+                onDismiss={() => setToast((prev) => ({ ...prev, visible: false }))}
+            />
         </AdminLayout>
     );
 }

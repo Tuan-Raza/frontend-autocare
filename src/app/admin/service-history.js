@@ -13,6 +13,7 @@ import {
     View,
 } from "react-native";
 import AdminLayout from "../../components/admin/AdminLayout";
+import BookingFloatingToast from "../../components/admin/BookingFloatingToast";
 import { adminApi } from "../../services/adminApi";
 import { printServiceInvoice } from "../../utils/adminExportUtils";
 
@@ -24,11 +25,15 @@ export default function AdminServiceHistoryScreen() {
     const [selectedDate, setSelectedDate] = useState("");
     const [selectedItem, setSelectedItem] = useState(null);
     const [printingId, setPrintingId] = useState(null);
-    const [feedback, setFeedback] = useState(null);
+    const [toast, setToast] = useState({ visible: false, type: "success", message: "", key: 0 });
 
     const showFeedback = (type, message) => {
-        setFeedback({ type, message });
-        setTimeout(() => setFeedback(null), 3500);
+        setToast((prev) => ({
+            visible: true,
+            type,
+            message,
+            key: prev.key + 1,
+        }));
     };
 
     const handlePrintInvoice = async (bookingItem) => {
@@ -99,30 +104,6 @@ export default function AdminServiceHistoryScreen() {
             refreshing={refreshing}
         >
             <View style={styles.container}>
-                {/* FEEDBACK BANNER */}
-                {feedback ? (
-                    <View
-                        style={[
-                            styles.feedbackBanner,
-                            feedback.type === "success" ? styles.feedbackSuccess : styles.feedbackError,
-                        ]}
-                    >
-                        <Ionicons
-                            name={feedback.type === "success" ? "checkmark-circle" : "alert-circle"}
-                            size={18}
-                            color={feedback.type === "success" ? "#059669" : "#DC2626"}
-                        />
-                        <Text
-                            style={[
-                                styles.feedbackText,
-                                { color: feedback.type === "success" ? "#065F46" : "#991B1B" },
-                            ]}
-                        >
-                            {feedback.message}
-                        </Text>
-                    </View>
-                ) : null}
-
                 {/* SEARCH BAR & FILTER TANGGAL */}
                 <View style={styles.topBar}>
                     <View style={styles.searchWrapper}>
@@ -415,6 +396,15 @@ export default function AdminServiceHistoryScreen() {
                     </View>
                 </View>
             </Modal>
+
+            <BookingFloatingToast
+                visible={toast.visible}
+                type={toast.type}
+                message={toast.message}
+                toastKey={toast.key}
+                duration={3500}
+                onDismiss={() => setToast((prev) => ({ ...prev, visible: false }))}
+            />
         </AdminLayout>
     );
 }

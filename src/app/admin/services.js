@@ -15,6 +15,7 @@ import {
 import AdminConfirmModal from "../../components/admin/AdminConfirmModal";
 import AdminLayout from "../../components/admin/AdminLayout";
 import AdminStatusBadge from "../../components/admin/AdminStatusBadge";
+import BookingFloatingToast from "../../components/admin/BookingFloatingToast";
 import { adminApi } from "../../services/adminApi";
 
 export default function AdminServicesScreen() {
@@ -39,12 +40,16 @@ export default function AdminServicesScreen() {
     const [deleteTarget, setDeleteTarget] = useState(null);
     const [deleting, setDeleting] = useState(false);
 
-    // Alert feedback banner
-    const [feedback, setFeedback] = useState(null); // { type: 'success' | 'error', message: '' }
+    // Floating Toast Notification
+    const [toast, setToast] = useState({ visible: false, type: "success", message: "", key: 0 });
 
     const showFeedback = (type, message) => {
-        setFeedback({ type, message });
-        setTimeout(() => setFeedback(null), 4000);
+        setToast((prev) => ({
+            visible: true,
+            type,
+            message,
+            key: prev.key + 1,
+        }));
     };
 
     const loadServices = useCallback(async () => {
@@ -173,41 +178,6 @@ export default function AdminServicesScreen() {
             refreshing={refreshing}
         >
             <View style={styles.container}>
-                {/* FEEDBACK BANNER */}
-                {feedback ? (
-                    <View
-                        style={[
-                            styles.feedbackBanner,
-                            feedback.type === "success"
-                                ? styles.feedbackSuccess
-                                : styles.feedbackError,
-                        ]}
-                    >
-                        <Ionicons
-                            name={
-                                feedback.type === "success"
-                                    ? "checkmark-circle"
-                                    : "alert-circle"
-                            }
-                            size={18}
-                            color={feedback.type === "success" ? "#065F46" : "#991B1B"}
-                        />
-                        <Text
-                            style={[
-                                styles.feedbackText,
-                                {
-                                    color:
-                                        feedback.type === "success"
-                                            ? "#065F46"
-                                            : "#991B1B",
-                                },
-                            ]}
-                        >
-                            {feedback.message}
-                        </Text>
-                    </View>
-                ) : null}
-
                 {/* TOP BAR WITH ADD BUTTON */}
                 <View style={styles.topBar}>
                     <View style={styles.searchWrapper}>
@@ -465,6 +435,15 @@ export default function AdminServicesScreen() {
                 loading={deleting}
                 onCancel={() => !deleting && setDeleteModalVisible(false)}
                 onConfirm={confirmDeleteService}
+            />
+
+            <BookingFloatingToast
+                visible={toast.visible}
+                type={toast.type}
+                message={toast.message}
+                toastKey={toast.key}
+                duration={3500}
+                onDismiss={() => setToast((prev) => ({ ...prev, visible: false }))}
             />
         </AdminLayout>
     );

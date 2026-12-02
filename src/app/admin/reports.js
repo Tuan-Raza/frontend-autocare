@@ -11,6 +11,7 @@ import {
 } from "react-native";
 import AdminLayout from "../../components/admin/AdminLayout";
 import AdminStatCard from "../../components/admin/AdminStatCard";
+import BookingFloatingToast from "../../components/admin/BookingFloatingToast";
 import { adminApi } from "../../services/adminApi";
 import {
     exportAnalyticsReportExcel,
@@ -29,11 +30,15 @@ export default function AdminReportsScreen() {
     const [refreshing, setRefreshing] = useState(false);
     const [reportData, setReportData] = useState(null);
     const [workshopProfile, setWorkshopProfile] = useState({});
-    const [feedback, setFeedback] = useState(null);
+    const [toast, setToast] = useState({ visible: false, type: "success", message: "", key: 0 });
 
     const showFeedback = (type, message) => {
-        setFeedback({ type, message });
-        setTimeout(() => setFeedback(null), 3500);
+        setToast((prev) => ({
+            visible: true,
+            type,
+            message,
+            key: prev.key + 1,
+        }));
     };
 
     useEffect(() => {
@@ -109,30 +114,6 @@ export default function AdminReportsScreen() {
             refreshing={refreshing}
         >
             <View style={styles.container}>
-                {/* FEEDBACK BANNER */}
-                {feedback ? (
-                    <View
-                        style={[
-                            styles.feedbackBanner,
-                            feedback.type === "success" ? styles.feedbackSuccess : styles.feedbackError,
-                        ]}
-                    >
-                        <Ionicons
-                            name={feedback.type === "success" ? "checkmark-circle" : "alert-circle"}
-                            size={18}
-                            color={feedback.type === "success" ? "#059669" : "#DC2626"}
-                        />
-                        <Text
-                            style={[
-                                styles.feedbackText,
-                                { color: feedback.type === "success" ? "#065F46" : "#991B1B" },
-                            ]}
-                        >
-                            {feedback.message}
-                        </Text>
-                    </View>
-                ) : null}
-
                 {/* YEAR SELECTOR & EXPORT ACTIONS */}
                 <View style={styles.topBar}>
                     <View style={styles.yearFilterGroup}>
@@ -320,6 +301,15 @@ export default function AdminReportsScreen() {
                     </ScrollView>
                 )}
             </View>
+
+            <BookingFloatingToast
+                visible={toast.visible}
+                type={toast.type}
+                message={toast.message}
+                toastKey={toast.key}
+                duration={3500}
+                onDismiss={() => setToast((prev) => ({ ...prev, visible: false }))}
+            />
         </AdminLayout>
     );
 }

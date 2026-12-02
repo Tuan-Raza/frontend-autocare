@@ -12,6 +12,7 @@ import {
     View,
 } from "react-native";
 import AdminLayout from "../../components/admin/AdminLayout";
+import BookingFloatingToast from "../../components/admin/BookingFloatingToast";
 import { adminApi } from "../../services/adminApi";
 
 export default function AdminProfileScreen() {
@@ -38,19 +39,20 @@ export default function AdminProfileScreen() {
     const [showConfirmPass, setShowConfirmPass] = useState(false);
     const [savingPassword, setSavingPassword] = useState(false);
 
-    // Feedback banners
-    const [profileFeedback, setProfileFeedback] = useState(null);
-    const [passwordFeedback, setPasswordFeedback] = useState(null);
+    // Floating Toast Notification
+    const [toast, setToast] = useState({ visible: false, type: "success", message: "", key: 0 });
 
-    const showProfileFeedback = (type, message) => {
-        setProfileFeedback({ type, message });
-        setTimeout(() => setProfileFeedback(null), 4500);
+    const showToast = (type, message) => {
+        setToast((prev) => ({
+            visible: true,
+            type,
+            message,
+            key: prev.key + 1,
+        }));
     };
 
-    const showPasswordFeedback = (type, message) => {
-        setPasswordFeedback({ type, message });
-        setTimeout(() => setPasswordFeedback(null), 4500);
-    };
+    const showProfileFeedback = (type, message) => showToast(type, message);
+    const showPasswordFeedback = (type, message) => showToast(type, message);
 
     const loadProfile = useCallback(async () => {
         try {
@@ -108,7 +110,6 @@ export default function AdminProfileScreen() {
 
         try {
             setSavingProfile(true);
-            setProfileFeedback(null);
             const res = await adminApi.updateOwnProfile({
                 nama: cleanNama,
                 email: cleanEmail,
@@ -150,7 +151,6 @@ export default function AdminProfileScreen() {
 
         try {
             setSavingPassword(true);
-            setPasswordFeedback(null);
             const res = await adminApi.updateOwnProfile({
                 current_password: currentPassword.trim(),
                 new_password: newPassword.trim(),
@@ -305,40 +305,6 @@ export default function AdminProfileScreen() {
                                     </View>
                                 </View>
 
-                                {profileFeedback ? (
-                                    <View
-                                        style={[
-                                            styles.feedbackBox,
-                                            profileFeedback.type === "success"
-                                                ? styles.feedbackSuccess
-                                                : styles.feedbackError,
-                                        ]}
-                                    >
-                                        <Ionicons
-                                            name={
-                                                profileFeedback.type === "success"
-                                                    ? "checkmark-circle"
-                                                    : "alert-circle"
-                                            }
-                                            size={16}
-                                            color={profileFeedback.type === "success" ? "#059669" : "#DC2626"}
-                                        />
-                                        <Text
-                                            style={[
-                                                styles.feedbackText,
-                                                {
-                                                    color:
-                                                        profileFeedback.type === "success"
-                                                            ? "#065F46"
-                                                            : "#991B1B",
-                                                },
-                                            ]}
-                                        >
-                                            {profileFeedback.message}
-                                        </Text>
-                                    </View>
-                                ) : null}
-
                                 <View style={styles.formGroup}>
                                     <Text style={styles.label}>
                                         Nama Lengkap <Text style={{ color: "#DC2626" }}>*</Text>
@@ -450,40 +416,6 @@ export default function AdminProfileScreen() {
                                     </div>
                                 ) : null}
 
-                                {passwordFeedback ? (
-                                    <View
-                                        style={[
-                                            styles.feedbackBox,
-                                            passwordFeedback.type === "success"
-                                                ? styles.feedbackSuccess
-                                                : styles.feedbackError,
-                                        ]}
-                                    >
-                                        <Ionicons
-                                            name={
-                                                passwordFeedback.type === "success"
-                                                    ? "checkmark-circle"
-                                                    : "alert-circle"
-                                            }
-                                            size={16}
-                                            color={passwordFeedback.type === "success" ? "#059669" : "#DC2626"}
-                                        />
-                                        <Text
-                                            style={[
-                                                styles.feedbackText,
-                                                {
-                                                    color:
-                                                        passwordFeedback.type === "success"
-                                                            ? "#065F46"
-                                                            : "#991B1B",
-                                                },
-                                            ]}
-                                        >
-                                            {passwordFeedback.message}
-                                        </Text>
-                                    </View>
-                                ) : null}
-
                                 <View style={styles.formGroup}>
                                     <Text style={styles.label}>
                                         Password Saat Ini <Text style={{ color: "#DC2626" }}>*</Text>
@@ -591,6 +523,15 @@ export default function AdminProfileScreen() {
                     </ScrollView>
                 )}
             </View>
+
+            <BookingFloatingToast
+                visible={toast.visible}
+                type={toast.type}
+                message={toast.message}
+                toastKey={toast.key}
+                duration={3500}
+                onDismiss={() => setToast((prev) => ({ ...prev, visible: false }))}
+            />
         </AdminLayout>
     );
 }

@@ -15,6 +15,7 @@ import {
 import AdminConfirmModal from "../../components/admin/AdminConfirmModal";
 import AdminLayout from "../../components/admin/AdminLayout";
 import AdminStatusBadge from "../../components/admin/AdminStatusBadge";
+import BookingFloatingToast from "../../components/admin/BookingFloatingToast";
 import { adminApi } from "../../services/adminApi";
 
 export default function AdminUsersScreen() {
@@ -53,12 +54,16 @@ export default function AdminUsersScreen() {
     const [statusTargetUser, setStatusTargetUser] = useState(null);
     const [statusChanging, setStatusChanging] = useState(false);
 
-    // Feedback banner
-    const [feedback, setFeedback] = useState(null); // { type, message }
+    // Floating Toast Notification
+    const [toast, setToast] = useState({ visible: false, type: "success", message: "", key: 0 });
 
     const showFeedback = (type, message) => {
-        setFeedback({ type, message });
-        setTimeout(() => setFeedback(null), 4000);
+        setToast((prev) => ({
+            visible: true,
+            type,
+            message,
+            key: prev.key + 1,
+        }));
     };
 
     const loadUsers = useCallback(async () => {
@@ -251,41 +256,6 @@ export default function AdminUsersScreen() {
             refreshing={refreshing}
         >
             <View style={styles.container}>
-                {/* FEEDBACK BANNER */}
-                {feedback ? (
-                    <View
-                        style={[
-                            styles.feedbackBanner,
-                            feedback.type === "success"
-                                ? styles.feedbackSuccess
-                                : styles.feedbackError,
-                        ]}
-                    >
-                        <Ionicons
-                            name={
-                                feedback.type === "success"
-                                    ? "checkmark-circle"
-                                    : "alert-circle"
-                            }
-                            size={18}
-                            color={feedback.type === "success" ? "#065F46" : "#991B1B"}
-                        />
-                        <Text
-                            style={[
-                                styles.feedbackText,
-                                {
-                                    color:
-                                        feedback.type === "success"
-                                            ? "#065F46"
-                                            : "#991B1B",
-                                },
-                            ]}
-                        >
-                            {feedback.message}
-                        </Text>
-                    </View>
-                ) : null}
-
                 {/* SEARCH & FILTERS HEADER */}
                 <View style={styles.topBar}>
                     <View style={styles.searchWrapper}>
@@ -711,6 +681,15 @@ export default function AdminUsersScreen() {
                 loading={statusChanging}
                 onCancel={() => !statusChanging && setStatusModalVisible(false)}
                 onConfirm={confirmToggleStatus}
+            />
+
+            <BookingFloatingToast
+                visible={toast.visible}
+                type={toast.type}
+                message={toast.message}
+                toastKey={toast.key}
+                duration={3500}
+                onDismiss={() => setToast((prev) => ({ ...prev, visible: false }))}
             />
         </AdminLayout>
     );

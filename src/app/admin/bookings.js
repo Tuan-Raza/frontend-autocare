@@ -52,20 +52,18 @@ export default function AdminBookingsScreen() {
     const [deleteTargetBooking, setDeleteTargetBooking] = useState(null);
     const [deleting, setDeleting] = useState(false);
 
-    // Feedback banner (untuk notifikasi lain selain 3 floating toast khusus)
-    const [feedback, setFeedback] = useState(null);
-
-    // Floating Toast Notification (KHUSUS Salin Kode Booking, Konfirmasi Booking, dan Proses Booking)
+    // Floating Toast Notification (semua notifikasi status, salin, hapus, error)
     const [floatingToast, setFloatingToast] = useState({
         visible: false,
+        type: "success",
         message: "",
         key: 0,
     });
 
-    const showFloatingToast = (message) => {
-        setFeedback(null);
+    const showFloatingToast = (message, type = "success") => {
         setFloatingToast((prev) => ({
             visible: true,
+            type,
             message,
             key: prev.key + 1,
         }));
@@ -98,21 +96,19 @@ export default function AdminBookingsScreen() {
             }
 
             setCopiedBookingId(id);
-            showFloatingToast("Kode booking berhasil disalin");
+            showFloatingToast("Kode booking berhasil disalin", "success");
 
             setTimeout(() => {
                 setCopiedBookingId((prev) => (prev === id ? null : prev));
             }, 2000);
         } catch (err) {
             console.error("Failed to copy booking code:", err);
-            showFeedback("error", "Gagal menyalin kode booking ke clipboard.");
+            showFloatingToast("Gagal menyalin kode booking ke clipboard.", "error");
         }
     };
 
     const showFeedback = (type, message) => {
-        setFloatingToast((prev) => (prev.visible ? { ...prev, visible: false } : prev));
-        setFeedback({ type, message });
-        setTimeout(() => setFeedback(null), 4000);
+        showFloatingToast(message, type);
     };
 
     const loadBookings = useCallback(async () => {
@@ -222,41 +218,6 @@ export default function AdminBookingsScreen() {
             refreshing={refreshing}
         >
             <View style={styles.container}>
-                {/* FEEDBACK BANNER */}
-                {feedback ? (
-                    <View
-                        style={[
-                            styles.feedbackBanner,
-                            feedback.type === "success"
-                                ? styles.feedbackSuccess
-                                : styles.feedbackError,
-                        ]}
-                    >
-                        <Ionicons
-                            name={
-                                feedback.type === "success"
-                                    ? "checkmark-circle"
-                                    : "alert-circle"
-                            }
-                            size={18}
-                            color={feedback.type === "success" ? "#065F46" : "#991B1B"}
-                        />
-                        <Text
-                            style={[
-                                styles.feedbackText,
-                                {
-                                    color:
-                                        feedback.type === "success"
-                                            ? "#065F46"
-                                            : "#991B1B",
-                                },
-                            ]}
-                        >
-                            {feedback.message}
-                        </Text>
-                    </View>
-                ) : null}
-
                 {/* SEARCH & STATUS FILTER CHIPS */}
                 <View style={styles.topBar}>
                     <View style={styles.searchWrapper}>
@@ -664,9 +625,10 @@ export default function AdminBookingsScreen() {
                 onConfirm={confirmDeleteBooking}
             />
 
-            {/* FLOATING TOAST (KHUSUS SALIN KODE, KONFIRMASI, DAN PROSES BOOKING) */}
+            {/* FLOATING TOAST */}
             <BookingFloatingToast
                 visible={floatingToast.visible}
+                type={floatingToast.type}
                 message={floatingToast.message}
                 toastKey={floatingToast.key}
                 duration={3500}

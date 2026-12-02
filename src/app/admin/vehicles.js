@@ -13,6 +13,7 @@ import {
 } from "react-native";
 import AdminConfirmModal from "../../components/admin/AdminConfirmModal";
 import AdminLayout from "../../components/admin/AdminLayout";
+import BookingFloatingToast from "../../components/admin/BookingFloatingToast";
 import { adminApi } from "../../services/adminApi";
 
 export default function AdminVehiclesScreen() {
@@ -20,7 +21,6 @@ export default function AdminVehiclesScreen() {
     const [refreshing, setRefreshing] = useState(false);
     const [vehicles, setVehicles] = useState([]);
     const [searchQuery, setSearchQuery] = useState("");
-    const [selectedVehicle, setSelectedVehicle] = useState(null);
 
     // Edit Modal state
     const [editModalVisible, setEditModalVisible] = useState(false);
@@ -38,12 +38,16 @@ export default function AdminVehiclesScreen() {
     const [deleteTarget, setDeleteTarget] = useState(null);
     const [deleting, setDeleting] = useState(false);
 
-    // Feedback banner
-    const [feedback, setFeedback] = useState(null);
+    // Floating Toast Notification
+    const [toast, setToast] = useState({ visible: false, type: "success", message: "", key: 0 });
 
     const showFeedback = (type, message) => {
-        setFeedback({ type, message });
-        setTimeout(() => setFeedback(null), 4000);
+        setToast((prev) => ({
+            visible: true,
+            type,
+            message,
+            key: prev.key + 1,
+        }));
     };
 
     const loadVehicles = useCallback(async () => {
@@ -150,46 +154,11 @@ export default function AdminVehiclesScreen() {
     return (
         <AdminLayout
             title="Data Kendaraan Pelanggan"
-            subtitle="Daftar kendaraan mobil dan motor yang terdaftar di AutoCare"
+            subtitle="Daftar kendaraan yang terdaftar di AutoCare"
             onRefresh={handleRefresh}
             refreshing={refreshing}
         >
             <View style={styles.container}>
-                {/* FEEDBACK BANNER */}
-                {feedback ? (
-                    <View
-                        style={[
-                            styles.feedbackBanner,
-                            feedback.type === "success"
-                                ? styles.feedbackSuccess
-                                : styles.feedbackError,
-                        ]}
-                    >
-                        <Ionicons
-                            name={
-                                feedback.type === "success"
-                                    ? "checkmark-circle"
-                                    : "alert-circle"
-                            }
-                            size={18}
-                            color={feedback.type === "success" ? "#065F46" : "#991B1B"}
-                        />
-                        <Text
-                            style={[
-                                styles.feedbackText,
-                                {
-                                    color:
-                                        feedback.type === "success"
-                                            ? "#065F46"
-                                            : "#991B1B",
-                                },
-                            ]}
-                        >
-                            {feedback.message}
-                        </Text>
-                    </View>
-                ) : null}
-
                 {/* SEARCH BAR */}
                 <View style={styles.topBar}>
                     <View style={styles.searchWrapper}>
@@ -249,7 +218,7 @@ export default function AdminVehiclesScreen() {
                                         <Text style={styles.emptyText}>Tidak ada data kendaraan ditemukan.</Text>
                                     ) : (
                                         vehicles.map((v) => (
-                                             <View key={v.id} style={styles.tableRow}>
+                                            <View key={v.id} style={styles.tableRow}>
                                                 <View style={styles.colPlat}>
                                                     <View style={styles.plateBadge}>
                                                         <Text style={styles.plateText}>{v.nomor_polisi}</Text>
@@ -283,13 +252,6 @@ export default function AdminVehiclesScreen() {
                                                 <View style={[styles.actionCell, styles.colAksi]}>
                                                     <TouchableOpacity
                                                         style={styles.iconBtn}
-                                                        onPress={() => setSelectedVehicle(v)}
-                                                        accessibilityLabel="Lihat Detail"
-                                                    >
-                                                        <Ionicons name="eye-outline" size={17} color="#2563EB" />
-                                                    </TouchableOpacity>
-                                                    <TouchableOpacity
-                                                        style={styles.iconBtn}
                                                         onPress={() => openEditModal(v)}
                                                         accessibilityLabel="Edit Kendaraan"
                                                     >
@@ -312,67 +274,6 @@ export default function AdminVehiclesScreen() {
                     </ScrollView>
                 )}
             </View>
-
-            {/* DETAIL MODAL */}
-            <Modal
-                visible={!!selectedVehicle}
-                transparent={true}
-                animationType="fade"
-                onRequestClose={() => setSelectedVehicle(null)}
-            >
-                <View style={styles.modalOverlay}>
-                    <View style={styles.modalCard}>
-                        <View style={styles.modalHeader}>
-                            <Text style={styles.modalTitle}>Detail Kendaraan</Text>
-                            <TouchableOpacity onPress={() => setSelectedVehicle(null)}>
-                                <Ionicons name="close" size={22} color="#6B7280" />
-                            </TouchableOpacity>
-                        </View>
-                        {selectedVehicle ? (
-                            <View style={styles.modalBody}>
-                                <View style={styles.detailRow}>
-                                    <Text style={styles.detailLabel}>Plat Nomor:</Text>
-                                    <Text style={[styles.detailVal, { color: "#C8102E" }]}>
-                                        {selectedVehicle.nomor_polisi}
-                                    </Text>
-                                </View>
-                                <View style={styles.detailRow}>
-                                    <Text style={styles.detailLabel}>Merek & Model:</Text>
-                                    <Text style={styles.detailVal}>
-                                        {selectedVehicle.merek} {selectedVehicle.model}
-                                    </Text>
-                                </View>
-                                <View style={styles.detailRow}>
-                                    <Text style={styles.detailLabel}>Tahun Pembuatan:</Text>
-                                    <Text style={styles.detailVal}>{selectedVehicle.tahun || "-"}</Text>
-                                </View>
-                                <View style={styles.detailRow}>
-                                    <Text style={styles.detailLabel}>Kilometer Terakhir:</Text>
-                                    <Text style={styles.detailVal}>
-                                        {selectedVehicle.kilometer ? `${Number(selectedVehicle.kilometer).toLocaleString("id-ID")} KM` : "-"}
-                                    </Text>
-                                </View>
-                                <View style={styles.detailRow}>
-                                    <Text style={styles.detailLabel}>Nama Pemilik:</Text>
-                                    <Text style={styles.detailVal}>{selectedVehicle.nama_pemilik || "-"}</Text>
-                                </View>
-                                <View style={styles.detailRow}>
-                                    <Text style={styles.detailLabel}>Kontak Pemilik:</Text>
-                                    <Text style={styles.detailVal}>{selectedVehicle.kontak_pemilik || "-"}</Text>
-                                </View>
-                                <View style={styles.detailRow}>
-                                    <Text style={styles.detailLabel}>Email Pemilik:</Text>
-                                    <Text style={styles.detailVal}>{selectedVehicle.email_pemilik || "-"}</Text>
-                                </View>
-                                <View style={styles.detailRow}>
-                                    <Text style={styles.detailLabel}>Total Servis:</Text>
-                                    <Text style={styles.detailVal}>{selectedVehicle.total_servis || 0} kali</Text>
-                                </View>
-                            </View>
-                        ) : null}
-                    </View>
-                </View>
-            </Modal>
 
             {/* EDIT VEHICLE MODAL */}
             <Modal
@@ -492,6 +393,15 @@ export default function AdminVehiclesScreen() {
                 loading={deleting}
                 onCancel={() => !deleting && setDeleteModalVisible(false)}
                 onConfirm={confirmDeleteVehicle}
+            />
+
+            <BookingFloatingToast
+                visible={toast.visible}
+                type={toast.type}
+                message={toast.message}
+                toastKey={toast.key}
+                duration={3500}
+                onDismiss={() => setToast((prev) => ({ ...prev, visible: false }))}
             />
         </AdminLayout>
     );

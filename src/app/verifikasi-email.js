@@ -311,7 +311,7 @@ export default function VerifikasiEmail() {
 
                     {/* OTP LABEL */}
                     <Text style={styles.otpLabel}>
-                        Masukkan 6 digit kode verifikasi:
+
                     </Text>
 
                     {/* OTP BOXES */}
@@ -408,14 +408,14 @@ export default function VerifikasiEmail() {
                                     style={[
                                         styles.resendLink,
                                         (countdown > 0 || resending) &&
-                                            styles.resendLinkDisabled,
+                                        styles.resendLinkDisabled,
                                     ]}
                                 >
                                     {resending
                                         ? "Mengirim..."
                                         : countdown > 0
-                                        ? `Kirim Ulang (${countdown}s)`
-                                        : "Kirim Ulang Kode"}
+                                            ? `Kirim Ulang (${countdown}s)`
+                                            : "Kirim Ulang Kode"}
                                 </Text>
                             </TouchableOpacity>
                         </View>

@@ -19,15 +19,38 @@ if (Platform.OS === "web") {
     }
 }
 
+const VARIANT_CONFIG = {
+    success: {
+        bg: "#0A9663",
+        shadow: "#065F46",
+        iconColor: "#0A9663",
+        iconName: "checkmark",
+        defaultTitle: "Berhasil",
+    },
+    error: {
+        bg: "#DC2626",
+        shadow: "#991B1B",
+        iconColor: "#DC2626",
+        iconName: "close",
+        defaultTitle: "Gagal",
+    },
+    info: {
+        bg: "#0284C7",
+        shadow: "#075985",
+        iconColor: "#0284C7",
+        iconName: "information",
+        defaultTitle: "Informasi!",
+    },
+};
+
 /**
- * Floating Toast Notification khusus untuk 3 aksi booking:
- * 1. Salin Kode Booking
- * 2. Konfirmasi Booking
- * 3. Proses Booking
+ * Floating Toast Notification (pojok kanan atas, gaya emerald/red/blue modern)
+ * Mendukung type: "success" | "error" | "info"
  */
 export default function BookingFloatingToast({
     visible,
-    title = "Berhasil",
+    type = "success",
+    title,
     message,
     toastKey,
     onDismiss,
@@ -41,6 +64,9 @@ export default function BookingFloatingToast({
     const translateYAnim = useRef(new Animated.Value(-24)).current;
     const translateXAnim = useRef(new Animated.Value(24)).current;
     const timerRef = useRef(null);
+
+    const variant = VARIANT_CONFIG[type] || VARIANT_CONFIG.success;
+    const resolvedTitle = title || variant.defaultTitle;
 
     const clearAutoTimer = () => {
         if (timerRef.current) {
@@ -130,6 +156,8 @@ export default function BookingFloatingToast({
                     styles.toastCard,
                     isMobile && styles.toastCardMobile,
                     {
+                        backgroundColor: variant.bg,
+                        shadowColor: variant.shadow,
                         opacity: opacityAnim,
                         transform: [
                             { translateY: translateYAnim },
@@ -139,17 +167,17 @@ export default function BookingFloatingToast({
                 ]}
                 accessibilityRole="alert"
             >
-                {/* LEFT CHECK ICON */}
+                {/* LEFT STATUS ICON */}
                 <View style={styles.iconCircle}>
-                    <Ionicons name="checkmark" size={14} color="#0A9663" />
+                    <Ionicons name={variant.iconName} size={14} color={variant.iconColor} />
                 </View>
 
                 {/* TITLE & MESSAGE */}
                 <View style={styles.textBlock}>
                     <Text style={styles.toastTitle} numberOfLines={1}>
-                        {title}
+                        {resolvedTitle}
                     </Text>
-                    <Text style={styles.toastMessage} numberOfLines={2}>
+                    <Text style={styles.toastMessage} numberOfLines={3}>
                         {message}
                     </Text>
                 </View>
@@ -194,14 +222,12 @@ const styles = StyleSheet.create({
     toastCard: {
         flexDirection: "row",
         alignItems: "flex-start",
-        backgroundColor: "#0A9663",
         borderRadius: 10,
         paddingVertical: 14,
         paddingHorizontal: 16,
-        width: 330,
+        width: 340,
         maxWidth: "100%",
         gap: 12,
-        shadowColor: "#065F46",
         shadowOffset: { width: 0, height: 6 },
         shadowOpacity: 0.25,
         shadowRadius: 14,

@@ -16,6 +16,7 @@ import {
 } from "react-native";
 import AdminConfirmModal from "../../components/admin/AdminConfirmModal";
 import AdminLayout from "../../components/admin/AdminLayout";
+import BookingFloatingToast from "../../components/admin/BookingFloatingToast";
 import { adminApi } from "../../services/adminApi";
 
 export default function AdminSettingsScreen() {
@@ -61,12 +62,16 @@ export default function AdminSettingsScreen() {
     const [adminPhone, setAdminPhone] = useState("");
     const [savingSettings, setSavingSettings] = useState(false);
 
-    // Feedback Banner
-    const [feedback, setFeedback] = useState(null);
+    // Floating Toast Notification
+    const [toast, setToast] = useState({ visible: false, type: "success", message: "", key: 0 });
 
     const showFeedback = (type, message) => {
-        setFeedback({ type, message });
-        setTimeout(() => setFeedback(null), 4000);
+        setToast((prev) => ({
+            visible: true,
+            type,
+            message,
+            key: prev.key + 1,
+        }));
     };
 
     // Load both Admins and Settings
@@ -400,30 +405,6 @@ export default function AdminSettingsScreen() {
             refreshing={refreshing}
         >
             <View style={styles.container}>
-                {/* FEEDBACK BANNER */}
-                {feedback ? (
-                    <View
-                        style={[
-                            styles.feedbackBanner,
-                            feedback.type === "success" ? styles.feedbackSuccess : styles.feedbackError,
-                        ]}
-                    >
-                        <Ionicons
-                            name={feedback.type === "success" ? "checkmark-circle" : "alert-circle"}
-                            size={20}
-                            color={feedback.type === "success" ? "#065F46" : "#991B1B"}
-                        />
-                        <Text
-                            style={[
-                                styles.feedbackText,
-                                { color: feedback.type === "success" ? "#065F46" : "#991B1B" },
-                            ]}
-                        >
-                            {feedback.message}
-                        </Text>
-                    </View>
-                ) : null}
-
                 {/* TABS NAVIGATION */}
                 <View style={styles.tabBar}>
                     <TouchableOpacity
@@ -1144,6 +1125,15 @@ export default function AdminSettingsScreen() {
                 loading={actionLoading}
                 onCancel={() => !actionLoading && setConfirmModalVisible(false)}
                 onConfirm={handleExecuteConfirm}
+            />
+
+            <BookingFloatingToast
+                visible={toast.visible}
+                type={toast.type}
+                message={toast.message}
+                toastKey={toast.key}
+                duration={3500}
+                onDismiss={() => setToast((prev) => ({ ...prev, visible: false }))}
             />
         </AdminLayout>
     );
