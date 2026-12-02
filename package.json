@@ -39,6 +39,7 @@
   "devDependencies": {
     "@types/react": "~19.3.0",
     "@vitest/coverage-v8": "^5.1.2",
+    "playwright-core": "^1.65.2",
     "typescript": "~6.0.3",
     "vite": "^7.3.8",
     "vitest": "^5.1.2"
@@ -49,7 +50,10 @@
     "android": "expo run:android",
     "ios": "expo run:ios",
     "web": "expo start --web",
-    "lint": "expo lint"
+    "lint": "expo lint",
+    "test": "vitest run --exclude blackbox/**",
+    "test:blackbox": "vitest run blackbox",
+    "test:all": "vitest run"
   },
   "private": true
 }
