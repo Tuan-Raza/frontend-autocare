@@ -290,12 +290,7 @@ export default function Login() {
                                 )}
                             </TouchableOpacity>
 
-                            {/* Pemisah "atau" */}
-                            <View style={styles.desktopOrContainer}>
-                                <View style={styles.desktopOrLine} />
-                                <Text style={styles.desktopOrText}>atau</Text>
-                                <View style={styles.desktopOrLine} />
-                            </View>
+    
 
                             {/* Link Daftar */}
                             <View style={styles.desktopRegisterRow}>
@@ -746,6 +741,7 @@ const styles = StyleSheet.create({
         flexDirection: "row",
         justifyContent: "center",
         alignItems: "center",
+        marginTop: 35,
     },
     desktopFooter: {
         textAlign: "center",
