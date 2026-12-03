@@ -46,7 +46,7 @@
     "vitest": "^5.1.2"
   },
   "scripts": {
-    "start": "expo start",
+    "start": "expo export --platform web",
     "reset-project": "node ./scripts/reset-project.js",
     "android": "expo run:android",
     "ios": "expo run:ios",
