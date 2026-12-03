@@ -28,6 +28,5 @@ const getDevHost = () => {
 const devHost = getDevHost();
 
 // Gunakan __DEV__ bawaan React Native/Expo
-export const API_URL = __DEV__
-  ? `http://${devHost}:5000`
-  : "https://backend.apk-autocare.online/"; // Domain publik saat aplikasi dirilis/build APK
+export const API_URL =
+  "https://backend.apk-autocare.online"; // Domain publik saat aplikasi dirilis/build APK
