@@ -22,7 +22,7 @@ const getDevHost = () => {
   }
 
   // Fallback IP LAN laptop saat ini (Wi-Fi 192.168.1.13)
-  return "192.168.1.13";
+  return "192.168.68.69";
 };
 
 const devHost = getDevHost();
