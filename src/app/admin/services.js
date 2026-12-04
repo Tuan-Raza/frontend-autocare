@@ -11,6 +11,7 @@ import {
     TextInput,
     TouchableOpacity,
     View,
+    useWindowDimensions,
 } from "react-native";
 import AdminConfirmModal from "../../components/admin/AdminConfirmModal";
 import AdminLayout from "../../components/admin/AdminLayout";
@@ -19,6 +20,9 @@ import BookingFloatingToast from "../../components/admin/BookingFloatingToast";
 import { adminApi } from "../../services/adminApi";
 
 export default function AdminServicesScreen() {
+    const { width } = useWindowDimensions();
+    const isMobile = width < 768;
+
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
     const [services, setServices] = useState([]);
@@ -165,7 +169,7 @@ export default function AdminServicesScreen() {
         if (!searchQuery.trim()) return true;
         const q = searchQuery.toLowerCase();
         return (
-            s.nama_layanan.toLowerCase().includes(q) ||
+            (s.nama_layanan || "").toLowerCase().includes(q) ||
             (s.deskripsi && s.deskripsi.toLowerCase().includes(q))
         );
     });
@@ -177,10 +181,10 @@ export default function AdminServicesScreen() {
             onRefresh={handleRefresh}
             refreshing={refreshing}
         >
-            <View style={styles.container}>
+            <View style={[styles.container, isMobile && styles.containerMobile]}>
                 {/* TOP BAR WITH ADD BUTTON */}
-                <View style={styles.topBar}>
-                    <View style={styles.searchWrapper}>
+                <View style={[styles.topBar, isMobile && styles.topBarMobile]}>
+                    <View style={[styles.searchWrapper, isMobile && styles.searchWrapperMobile]}>
                         <Ionicons name="search-outline" size={18} color="#9CA3AF" />
                         <TextInput
                             style={styles.searchInput}
@@ -189,9 +193,14 @@ export default function AdminServicesScreen() {
                             value={searchQuery}
                             onChangeText={setSearchQuery}
                         />
+                        {searchQuery ? (
+                            <TouchableOpacity onPress={() => setSearchQuery("")}>
+                                <Ionicons name="close-circle" size={18} color="#9CA3AF" />
+                            </TouchableOpacity>
+                        ) : null}
                     </View>
                     <TouchableOpacity
-                        style={styles.addBtn}
+                        style={[styles.addBtn, isMobile && styles.addBtnMobile]}
                         onPress={openAddModal}
                         activeOpacity={0.8}
                     >
@@ -200,7 +209,7 @@ export default function AdminServicesScreen() {
                     </TouchableOpacity>
                 </View>
 
-                {/* SERVICES TABLE */}
+                {/* SERVICES LIST / TABLE */}
                 {loading ? (
                     <View style={styles.centerContainer}>
                         <ActivityIndicator size="large" color="#C8102E" />
@@ -213,6 +222,65 @@ export default function AdminServicesScreen() {
                             <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} />
                         }
                     >
+                        {isMobile ? (
+                            <View style={styles.mobileList}>
+                                {filtered.length === 0 ? (
+                                    <View style={styles.emptyCard}>
+                                        <Text style={styles.emptyText}>Tidak ada data layanan.</Text>
+                                    </View>
+                                ) : (
+                                    filtered.map((s) => (
+                                        <View key={s.id} style={styles.mobileCard}>
+                                            <View style={styles.mobileCardHeader}>
+                                                <View style={styles.mobileCardTitleWrap}>
+                                                    <Text style={styles.serviceTitle} numberOfLines={2}>
+                                                        {s.nama_layanan}
+                                                    </Text>
+                                                    <Text style={styles.serviceDesc} numberOfLines={2}>
+                                                        {s.deskripsi || "Tidak ada deskripsi"}
+                                                    </Text>
+                                                </View>
+                                                <AdminStatusBadge status={s.status} type="status" />
+                                            </View>
+
+                                            <View style={styles.mobileMetaGrid}>
+                                                <View style={styles.mobileMetaItem}>
+                                                    <Text style={styles.mobileMetaLabel}>Harga</Text>
+                                                    <Text style={styles.priceText}>{formatCurrency(s.harga)}</Text>
+                                                </View>
+                                                <View style={styles.mobileMetaItem}>
+                                                    <Text style={styles.mobileMetaLabel}>Estimasi</Text>
+                                                    <Text style={styles.td}>{s.estimasi_menit || 60} menit</Text>
+                                                </View>
+                                                <View style={styles.mobileMetaItem}>
+                                                    <Text style={styles.mobileMetaLabel}>Dipakai</Text>
+                                                    <Text style={styles.tdBold}>{s.total_dipakai || 0} order</Text>
+                                                </View>
+                                            </View>
+
+                                            <View style={styles.mobileActionRow}>
+                                                <TouchableOpacity
+                                                    style={styles.mobileEditBtn}
+                                                    onPress={() => openEditModal(s)}
+                                                    activeOpacity={0.7}
+                                                >
+                                                    <Ionicons name="pencil-outline" size={15} color="#2563EB" />
+                                                    <Text style={styles.mobileEditBtnText}>Edit</Text>
+                                                </TouchableOpacity>
+                                                <TouchableOpacity
+                                                    style={styles.mobileDeleteBtn}
+                                                    onPress={() => handleDelete(s)}
+                                                    activeOpacity={0.7}
+                                                >
+                                                    <Ionicons name="trash-outline" size={15} color="#EF4444" />
+                                                    <Text style={styles.mobileDeleteBtnText}>Hapus</Text>
+                                                </TouchableOpacity>
+                                            </View>
+                                        </View>
+                                    ))
+                                )}
+                            </View>
+                        ) : (
                         <View style={styles.card}>
                             <ScrollView
                                 horizontal
@@ -282,6 +350,7 @@ export default function AdminServicesScreen() {
                                 </View>
                             </ScrollView>
                         </View>
+                        )}
                     </ScrollView>
                 )}
             </View>
@@ -293,7 +362,7 @@ export default function AdminServicesScreen() {
                 animationType="fade"
                 onRequestClose={() => setModalVisible(false)}
             >
-                <View style={styles.modalOverlay}>
+                <View style={[styles.modalOverlay, isMobile && { padding: 12 }]}>
                     <View style={styles.modalCard}>
                         <View style={styles.modalHeader}>
                             <Text style={styles.modalTitle}>
@@ -304,7 +373,11 @@ export default function AdminServicesScreen() {
                             </TouchableOpacity>
                         </View>
 
-                        <View style={styles.modalBody}>
+                        <ScrollView
+                            style={styles.modalBodyScroll}
+                            contentContainerStyle={styles.modalBody}
+                            keyboardShouldPersistTaps="handled"
+                        >
                             {formError ? (
                                 <View style={styles.formErrorBanner}>
                                     <Ionicons name="alert-circle" size={16} color="#DC2626" />
@@ -397,7 +470,7 @@ export default function AdminServicesScreen() {
                                     </TouchableOpacity>
                                 </View>
                             </View>
-                        </View>
+                        </ScrollView>
 
                         <View style={styles.modalFooter}>
                             <TouchableOpacity
@@ -498,7 +571,11 @@ const styles = StyleSheet.create({
         padding: 20,
         width: "100%",
         minWidth: 0,
+        overflow: "hidden",
         boxSizing: "border-box",
+    },
+    containerMobile: {
+        padding: 14,
     },
     topBar: {
         flexDirection: "row",
@@ -507,8 +584,14 @@ const styles = StyleSheet.create({
         marginBottom: 16,
         gap: 12,
     },
+    topBarMobile: {
+        flexDirection: "column",
+        alignItems: "stretch",
+        gap: 10,
+    },
     searchWrapper: {
         flex: 1,
+        minWidth: 0,
         flexDirection: "row",
         alignItems: "center",
         backgroundColor: "#FFFFFF",
@@ -517,10 +600,16 @@ const styles = StyleSheet.create({
         borderRadius: 8,
         paddingHorizontal: 12,
         height: 42,
+        boxSizing: "border-box",
+    },
+    searchWrapperMobile: {
+        flex: 0,
+        width: "100%",
     },
     searchInput: {
         fontFamily: "Poppins_400Regular",
         flex: 1,
+        minWidth: 0,
         marginLeft: 8,
         fontSize: 13,
         color: "#111827",
@@ -532,6 +621,103 @@ const styles = StyleSheet.create({
         paddingHorizontal: 14,
         paddingVertical: 10,
         borderRadius: 8,
+    },
+    addBtnMobile: {
+        width: "100%",
+        justifyContent: "center",
+        paddingVertical: 11,
+    },
+    mobileList: {
+        gap: 12,
+        width: "100%",
+    },
+    mobileCard: {
+        backgroundColor: "#FFFFFF",
+        borderRadius: 12,
+        borderWidth: 1,
+        borderColor: "#E5E7EB",
+        padding: 14,
+        width: "100%",
+        boxSizing: "border-box",
+    },
+    mobileCardHeader: {
+        flexDirection: "row",
+        alignItems: "flex-start",
+        justifyContent: "space-between",
+        gap: 10,
+        marginBottom: 10,
+    },
+    mobileCardTitleWrap: {
+        flex: 1,
+        minWidth: 0,
+    },
+    mobileMetaGrid: {
+        flexDirection: "row",
+        flexWrap: "wrap",
+        gap: 12,
+        paddingVertical: 10,
+        borderTopWidth: 1,
+        borderBottomWidth: 1,
+        borderColor: "#F3F4F6",
+    },
+    mobileMetaItem: {
+        minWidth: 85,
+        flex: 1,
+    },
+    mobileMetaLabel: {
+        fontFamily: "Poppins_500Medium",
+        fontSize: 11,
+        color: "#9CA3AF",
+        marginBottom: 2,
+    },
+    mobileActionRow: {
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "flex-end",
+        gap: 8,
+        marginTop: 10,
+    },
+    mobileEditBtn: {
+        flexDirection: "row",
+        alignItems: "center",
+        paddingHorizontal: 12,
+        paddingVertical: 6,
+        borderRadius: 6,
+        backgroundColor: "#EFF6FF",
+        borderWidth: 1,
+        borderColor: "#DBEAFE",
+        gap: 5,
+    },
+    mobileEditBtnText: {
+        fontFamily: "Poppins_600SemiBold",
+        fontSize: 12,
+        fontWeight: "600",
+        color: "#2563EB",
+    },
+    mobileDeleteBtn: {
+        flexDirection: "row",
+        alignItems: "center",
+        paddingHorizontal: 12,
+        paddingVertical: 6,
+        borderRadius: 6,
+        backgroundColor: "#FEF2F2",
+        borderWidth: 1,
+        borderColor: "#FEE2E2",
+        gap: 5,
+    },
+    mobileDeleteBtnText: {
+        fontFamily: "Poppins_600SemiBold",
+        fontSize: 12,
+        fontWeight: "600",
+        color: "#DC2626",
+    },
+    emptyCard: {
+        backgroundColor: "#FFFFFF",
+        borderRadius: 12,
+        borderWidth: 1,
+        borderColor: "#E5E7EB",
+        padding: 24,
+        alignItems: "center",
     },
     addBtnText: {
         fontFamily: "Poppins_700Bold",
@@ -689,6 +875,8 @@ const styles = StyleSheet.create({
     modalCard: {
         width: "100%",
         maxWidth: 480,
+        maxHeight: "90%",
+        flexShrink: 1,
         backgroundColor: "#FFFFFF",
         borderRadius: 14,
         overflow: "hidden",
@@ -707,11 +895,15 @@ const styles = StyleSheet.create({
         fontWeight: "700",
         color: "#111827",
     },
+    modalBodyScroll: {
+        flexShrink: 1,
+    },
     modalBody: {
         padding: 18,
     },
     formGroup: {
         marginBottom: 14,
+        minWidth: 0,
     },
     formRow: {
         flexDirection: "row",
@@ -733,6 +925,9 @@ const styles = StyleSheet.create({
         height: 42,
         fontSize: 13,
         color: "#111827",
+        width: "100%",
+        minWidth: 0,
+        boxSizing: "border-box",
     },
     statusSelectRow: {
         flexDirection: "row",

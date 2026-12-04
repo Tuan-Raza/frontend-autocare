@@ -11,6 +11,7 @@ import {
     TextInput,
     TouchableOpacity,
     View,
+    useWindowDimensions,
 } from "react-native";
 import AdminConfirmModal from "../../components/admin/AdminConfirmModal";
 import AdminLayout from "../../components/admin/AdminLayout";
@@ -19,6 +20,9 @@ import BookingFloatingToast from "../../components/admin/BookingFloatingToast";
 import { adminApi } from "../../services/adminApi";
 
 export default function AdminUsersScreen() {
+    const { width } = useWindowDimensions();
+    const isMobile = width < 768;
+
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
     const [users, setUsers] = useState([]);
@@ -226,9 +230,10 @@ export default function AdminUsersScreen() {
             }
             setStatusModalVisible(false);
             setStatusTargetUser(null);
+            const targetName = statusTargetUser.nama || statusTargetUser.nama_lengkap || "Pengguna";
             showFeedback(
                 "success",
-                `Status akun ${statusTargetUser.nama} berhasil ${isAktif ? "dinonaktifkan" : "diaktifkan"}!`
+                `Status akun ${targetName} berhasil ${isAktif ? "dinonaktifkan" : "diaktifkan"}!`
             );
             loadUsers();
         } catch (err) {
@@ -255,10 +260,10 @@ export default function AdminUsersScreen() {
             onRefresh={handleRefresh}
             refreshing={refreshing}
         >
-            <View style={styles.container}>
+            <View style={[styles.container, isMobile && styles.containerMobile]}>
                 {/* SEARCH & FILTERS HEADER */}
-                <View style={styles.topBar}>
-                    <View style={styles.searchWrapper}>
+                <View style={[styles.topBar, isMobile && styles.topBarMobile]}>
+                    <View style={[styles.searchWrapper, isMobile && styles.searchWrapperMobile]}>
                         <Ionicons name="search-outline" size={18} color="#9CA3AF" />
                         <TextInput
                             style={styles.searchInput}
@@ -273,9 +278,9 @@ export default function AdminUsersScreen() {
                             </TouchableOpacity>
                         ) : null}
                     </View>
-                    <View style={styles.headerActions}>
+                    <View style={[styles.headerActions, isMobile && styles.headerActionsMobile]}>
                         <TouchableOpacity
-                            style={styles.addBtn}
+                            style={[styles.addBtn, isMobile && styles.addBtnMobile]}
                             onPress={openAddModal}
                             activeOpacity={0.8}
                         >
@@ -288,7 +293,7 @@ export default function AdminUsersScreen() {
                     </View>
                 </View>
 
-                {/* USERS TABLE */}
+                {/* USERS LIST / TABLE */}
                 {loading ? (
                     <View style={styles.centerContainer}>
                         <ActivityIndicator size="large" color="#C8102E" />
@@ -301,6 +306,108 @@ export default function AdminUsersScreen() {
                             <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} />
                         }
                     >
+                        {isMobile ? (
+                            <View style={styles.mobileList}>
+                                {users.length === 0 ? (
+                                    <View style={styles.emptyCard}>
+                                        <Text style={styles.emptyText}>Tidak ada data pelanggan.</Text>
+                                    </View>
+                                ) : (
+                                    users.map((u) => (
+                                        <View key={u.id} style={styles.mobileCard}>
+                                            <View style={styles.mobileCardHeader}>
+                                                <View style={styles.mobileCardTitleWrap}>
+                                                    <Text style={styles.userName} numberOfLines={1}>
+                                                        {u.nama || u.nama_lengkap}
+                                                    </Text>
+                                                    <Text style={styles.userEmail} numberOfLines={1}>
+                                                        {u.email}
+                                                    </Text>
+                                                </View>
+                                                <AdminStatusBadge status={u.status} type="status" />
+                                            </View>
+
+                                            <View style={styles.mobileMetaGrid}>
+                                                <View style={styles.mobileMetaItem}>
+                                                    <Text style={styles.mobileMetaLabel}>Kontak</Text>
+                                                    <Text style={styles.td} numberOfLines={1}>
+                                                        {u.no_hp || u.kontak || "-"}
+                                                    </Text>
+                                                </View>
+                                                <View style={styles.mobileMetaItem}>
+                                                    <Text style={styles.mobileMetaLabel}>Kendaraan</Text>
+                                                    <Text style={styles.tdCenter}>
+                                                        {u.total_kendaraan || 0} unit
+                                                    </Text>
+                                                </View>
+                                                <View style={styles.mobileMetaItem}>
+                                                    <Text style={styles.mobileMetaLabel}>Booking</Text>
+                                                    <Text style={styles.tdCenter}>
+                                                        {u.total_booking || 0} kali
+                                                    </Text>
+                                                </View>
+                                                <View style={styles.mobileMetaItem}>
+                                                    <Text style={styles.mobileMetaLabel}>Terdaftar</Text>
+                                                    <Text style={styles.td}>{formatDate(u.created_at)}</Text>
+                                                </View>
+                                            </View>
+
+                                            <View style={styles.mobileActionRow}>
+                                                <TouchableOpacity
+                                                    style={styles.mobileDetailBtn}
+                                                    onPress={() => openDetailModal(u)}
+                                                    activeOpacity={0.7}
+                                                >
+                                                    <Ionicons name="eye-outline" size={15} color="#2563EB" />
+                                                    <Text style={styles.mobileDetailBtnText}>Detail</Text>
+                                                </TouchableOpacity>
+                                                <TouchableOpacity
+                                                    style={styles.mobileEditBtn}
+                                                    onPress={() => openEditModal(u)}
+                                                    activeOpacity={0.7}
+                                                >
+                                                    <Ionicons name="pencil-outline" size={15} color="#D97706" />
+                                                    <Text style={styles.mobileEditBtnText}>Edit</Text>
+                                                </TouchableOpacity>
+                                                <TouchableOpacity
+                                                    style={[
+                                                        styles.mobileStatusBtn,
+                                                        u.status === "aktif"
+                                                            ? styles.mobileStatusDeactivate
+                                                            : styles.mobileStatusActivate,
+                                                    ]}
+                                                    onPress={() => handleToggleStatus(u)}
+                                                    activeOpacity={0.7}
+                                                >
+                                                    <Ionicons
+                                                        name={
+                                                            u.status === "aktif"
+                                                                ? "ban-outline"
+                                                                : "checkmark-circle-outline"
+                                                        }
+                                                        size={15}
+                                                        color={u.status === "aktif" ? "#DC2626" : "#059669"}
+                                                    />
+                                                    <Text
+                                                        style={[
+                                                            styles.mobileStatusBtnText,
+                                                            {
+                                                                color:
+                                                                    u.status === "aktif"
+                                                                        ? "#DC2626"
+                                                                        : "#059669",
+                                                            },
+                                                        ]}
+                                                    >
+                                                        {u.status === "aktif" ? "Nonaktifkan" : "Aktifkan"}
+                                                    </Text>
+                                                </TouchableOpacity>
+                                            </View>
+                                        </View>
+                                    ))
+                                )}
+                            </View>
+                        ) : (
                         <View style={styles.card}>
                             <ScrollView
                                 horizontal
@@ -382,6 +489,7 @@ export default function AdminUsersScreen() {
                                 </View>
                             </ScrollView>
                         </View>
+                        )}
                     </ScrollView>
                 )}
             </View>
@@ -434,7 +542,7 @@ export default function AdminUsersScreen() {
                                     selectedUser.kendaraan.map((k) => (
                                         <View key={k.id} style={styles.itemBox}>
                                             <Ionicons name="car-outline" size={20} color="#C8102E" />
-                                            <View style={{ marginLeft: 10 }}>
+                                            <View style={{ marginLeft: 10, flex: 1, minWidth: 0 }}>
                                                 <Text style={styles.itemTitle}>
                                                     {k.merek} {k.model} ({k.nomor_polisi})
                                                 </Text>
@@ -671,7 +779,7 @@ export default function AdminUsersScreen() {
                 title="Konfirmasi Status Akun"
                 message={`Apakah Anda yakin ingin ${
                     statusTargetUser?.status === "aktif" ? "menonaktifkan" : "mengaktifkan kembali"
-                } akun pengguna "${statusTargetUser?.nama}"?`}
+                } akun pengguna "${statusTargetUser?.nama || statusTargetUser?.nama_lengkap || "Pengguna"}"?`}
                 confirmText={statusTargetUser?.status === "aktif" ? "Ya, Nonaktifkan" : "Ya, Aktifkan"}
                 cancelText="Batal"
                 confirmColor={statusTargetUser?.status === "aktif" ? "#DC2626" : "#059669"}
@@ -744,6 +852,11 @@ const styles = StyleSheet.create({
         alignItems: "center",
         gap: 10,
     },
+    headerActionsMobile: {
+        width: "100%",
+        justifyContent: "space-between",
+        gap: 8,
+    },
     addBtn: {
         flexDirection: "row",
         alignItems: "center",
@@ -752,6 +865,11 @@ const styles = StyleSheet.create({
         paddingVertical: 10,
         borderRadius: 8,
         gap: 6,
+    },
+    addBtnMobile: {
+        flex: 1,
+        justifyContent: "center",
+        paddingVertical: 11,
     },
     addBtnText: {
         fontFamily: "Poppins_600SemiBold",
@@ -764,7 +882,11 @@ const styles = StyleSheet.create({
         padding: 20,
         width: "100%",
         minWidth: 0,
+        overflow: "hidden",
         boxSizing: "border-box",
+    },
+    containerMobile: {
+        padding: 14,
     },
     topBar: {
         flexDirection: "row",
@@ -773,8 +895,14 @@ const styles = StyleSheet.create({
         marginBottom: 16,
         gap: 12,
     },
+    topBarMobile: {
+        flexDirection: "column",
+        alignItems: "stretch",
+        gap: 10,
+    },
     searchWrapper: {
         flex: 1,
+        minWidth: 0,
         flexDirection: "row",
         alignItems: "center",
         backgroundColor: "#FFFFFF",
@@ -783,13 +911,134 @@ const styles = StyleSheet.create({
         borderRadius: 8,
         paddingHorizontal: 12,
         height: 42,
+        boxSizing: "border-box",
+    },
+    searchWrapperMobile: {
+        flex: 0,
+        width: "100%",
     },
     searchInput: {
         fontFamily: "Poppins_400Regular",
         flex: 1,
+        minWidth: 0,
         marginLeft: 8,
         fontSize: 13,
         color: "#111827",
+    },
+    mobileList: {
+        gap: 12,
+        width: "100%",
+    },
+    mobileCard: {
+        backgroundColor: "#FFFFFF",
+        borderRadius: 12,
+        borderWidth: 1,
+        borderColor: "#E5E7EB",
+        padding: 14,
+        width: "100%",
+        boxSizing: "border-box",
+    },
+    mobileCardHeader: {
+        flexDirection: "row",
+        alignItems: "flex-start",
+        justifyContent: "space-between",
+        gap: 10,
+        marginBottom: 10,
+    },
+    mobileCardTitleWrap: {
+        flex: 1,
+        minWidth: 0,
+    },
+    mobileMetaGrid: {
+        flexDirection: "row",
+        flexWrap: "wrap",
+        gap: 10,
+        paddingVertical: 10,
+        borderTopWidth: 1,
+        borderBottomWidth: 1,
+        borderColor: "#F3F4F6",
+    },
+    mobileMetaItem: {
+        minWidth: "45%",
+        flex: 1,
+    },
+    mobileMetaLabel: {
+        fontFamily: "Poppins_500Medium",
+        fontSize: 11,
+        color: "#9CA3AF",
+        marginBottom: 2,
+    },
+    mobileActionRow: {
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "flex-end",
+        flexWrap: "wrap",
+        gap: 8,
+        marginTop: 10,
+    },
+    mobileDetailBtn: {
+        flexDirection: "row",
+        alignItems: "center",
+        paddingHorizontal: 10,
+        paddingVertical: 6,
+        borderRadius: 6,
+        backgroundColor: "#EFF6FF",
+        borderWidth: 1,
+        borderColor: "#DBEAFE",
+        gap: 4,
+    },
+    mobileDetailBtnText: {
+        fontFamily: "Poppins_600SemiBold",
+        fontSize: 11.5,
+        fontWeight: "600",
+        color: "#2563EB",
+    },
+    mobileEditBtn: {
+        flexDirection: "row",
+        alignItems: "center",
+        paddingHorizontal: 10,
+        paddingVertical: 6,
+        borderRadius: 6,
+        backgroundColor: "#FFFBEB",
+        borderWidth: 1,
+        borderColor: "#FDE68A",
+        gap: 4,
+    },
+    mobileEditBtnText: {
+        fontFamily: "Poppins_600SemiBold",
+        fontSize: 11.5,
+        fontWeight: "600",
+        color: "#D97706",
+    },
+    mobileStatusBtn: {
+        flexDirection: "row",
+        alignItems: "center",
+        paddingHorizontal: 10,
+        paddingVertical: 6,
+        borderRadius: 6,
+        borderWidth: 1,
+        gap: 4,
+    },
+    mobileStatusDeactivate: {
+        backgroundColor: "#FEF2F2",
+        borderColor: "#FECACA",
+    },
+    mobileStatusActivate: {
+        backgroundColor: "#ECFDF5",
+        borderColor: "#A7F3D0",
+    },
+    mobileStatusBtnText: {
+        fontFamily: "Poppins_600SemiBold",
+        fontSize: 11.5,
+        fontWeight: "600",
+    },
+    emptyCard: {
+        backgroundColor: "#FFFFFF",
+        borderRadius: 12,
+        borderWidth: 1,
+        borderColor: "#E5E7EB",
+        padding: 24,
+        alignItems: "center",
     },
     countBadge: {
         backgroundColor: "#FEE2E2",
@@ -991,6 +1240,9 @@ const styles = StyleSheet.create({
         fontSize: 13,
         fontWeight: "600",
         color: "#111827",
+        flexShrink: 1,
+        textAlign: "right",
+        marginLeft: 8,
     },
     sectionSubtitle: {
         fontFamily: "Poppins_700Bold",
@@ -1047,6 +1299,9 @@ const styles = StyleSheet.create({
         height: 42,
         fontSize: 13,
         color: "#111827",
+        width: "100%",
+        minWidth: 0,
+        boxSizing: "border-box",
     },
     statusSelectRow: {
         flexDirection: "row",

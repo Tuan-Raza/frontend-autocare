@@ -125,15 +125,15 @@ describe("AutoCare Frontend (Expo Web) - Black Box UI Testing", () => {
         context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
         page = await context.newPage();
 
-        // Forward production API_URL (https://apk-autocare.online) from dist/ to local Express backend
-        await page.route("https://apk-autocare.online/**", async (route) => {
+        // Forward production API_URL (https://backend.apk-autocare.online or https://apk-autocare.online) from dist/ to local Express backend
+        await page.route(/^https:\/\/(backend\.)?apk-autocare\.online\/.*/, async (route) => {
             try {
                 const req = route.request();
                 if (req.url().includes("/api/notifications/stream")) {
                     await route.abort();
                     return;
                 }
-                const targetUrl = req.url().replace("https://apk-autocare.online", "http://localhost:5000");
+                const targetUrl = req.url().replace(/^https:\/\/(backend\.)?apk-autocare\.online/, "http://localhost:5000");
                 const response = await route.fetch({ url: targetUrl });
                 await route.fulfill({ response });
             } catch {

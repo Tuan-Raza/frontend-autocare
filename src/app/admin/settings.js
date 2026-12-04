@@ -13,6 +13,7 @@ import {
     TextInput,
     TouchableOpacity,
     View,
+    useWindowDimensions,
 } from "react-native";
 import AdminConfirmModal from "../../components/admin/AdminConfirmModal";
 import AdminLayout from "../../components/admin/AdminLayout";
@@ -20,6 +21,9 @@ import BookingFloatingToast from "../../components/admin/BookingFloatingToast";
 import { adminApi } from "../../services/adminApi";
 
 export default function AdminSettingsScreen() {
+    const { width } = useWindowDimensions();
+    const isMobile = width < 768;
+
     // Current logged-in admin
     const [currentAdmin, setCurrentAdmin] = useState(null);
     const [isSuperAdmin, setIsSuperAdmin] = useState(false);
@@ -404,35 +408,57 @@ export default function AdminSettingsScreen() {
             onRefresh={handleRefresh}
             refreshing={refreshing}
         >
-            <View style={styles.container}>
+            <View style={[styles.container, isMobile && styles.containerMobile]}>
                 {/* TABS NAVIGATION */}
-                <View style={styles.tabBar}>
+                <View style={[styles.tabBar, isMobile && styles.tabBarMobile]}>
                     <TouchableOpacity
-                        style={[styles.tabButton, activeTab === "admins" && styles.tabButtonActive]}
+                        style={[
+                            styles.tabButton,
+                            isMobile && styles.tabButtonMobile,
+                            activeTab === "admins" && styles.tabButtonActive,
+                        ]}
                         onPress={() => setActiveTab("admins")}
                         activeOpacity={0.7}
                     >
                         <Ionicons
                             name="people-outline"
-                            size={18}
+                            size={isMobile ? 16 : 18}
                             color={activeTab === "admins" ? "#C8102E" : "#6B7280"}
                         />
-                        <Text style={[styles.tabButtonText, activeTab === "admins" && styles.tabButtonTextActive]}>
+                        <Text
+                            style={[
+                                styles.tabButtonText,
+                                isMobile && styles.tabButtonTextMobile,
+                                activeTab === "admins" && styles.tabButtonTextActive,
+                            ]}
+                            numberOfLines={2}
+                        >
                             Manajemen Akun Admin ({admins.length})
                         </Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity
-                        style={[styles.tabButton, activeTab === "system" && styles.tabButtonActive]}
+                        style={[
+                            styles.tabButton,
+                            isMobile && styles.tabButtonMobile,
+                            activeTab === "system" && styles.tabButtonActive,
+                        ]}
                         onPress={() => setActiveTab("system")}
                         activeOpacity={0.7}
                     >
                         <Ionicons
                             name="business-outline"
-                            size={18}
+                            size={isMobile ? 16 : 18}
                             color={activeTab === "system" ? "#C8102E" : "#6B7280"}
                         />
-                        <Text style={[styles.tabButtonText, activeTab === "system" && styles.tabButtonTextActive]}>
+                        <Text
+                            style={[
+                                styles.tabButtonText,
+                                isMobile && styles.tabButtonTextMobile,
+                                activeTab === "system" && styles.tabButtonTextActive,
+                            ]}
+                            numberOfLines={2}
+                        >
                             Profil & Kontak Bengkel
                         </Text>
                     </TouchableOpacity>
@@ -454,15 +480,15 @@ export default function AdminSettingsScreen() {
                         {activeTab === "admins" ? (
                             <View style={styles.tabSection}>
                                 {/* TOP ACTION BAR */}
-                                <View style={styles.sectionHeaderRow}>
-                                    <View>
+                                <View style={[styles.sectionHeaderRow, isMobile && styles.sectionHeaderRowMobile]}>
+                                    <View style={styles.sectionHeaderTextWrap}>
                                         <Text style={styles.sectionTitle}>Daftar Administrator AutoCare</Text>
                                         <Text style={styles.sectionSubtitle}>
                                             Hak akses tingkat tinggi terproteksi dengan pembagian peran Super Admin & Admin
                                         </Text>
                                     </View>
                                     <TouchableOpacity
-                                        style={styles.addAdminBtn}
+                                        style={[styles.addAdminBtn, isMobile && styles.addAdminBtnMobile]}
                                         onPress={handleOpenCreateModal}
                                         activeOpacity={0.8}
                                     >
@@ -471,7 +497,155 @@ export default function AdminSettingsScreen() {
                                     </TouchableOpacity>
                                 </View>
 
-                                {/* ADMINS TABLE */}
+                                {/* ADMINS LIST: MOBILE CARDS OR DESKTOP TABLE */}
+                                {isMobile ? (
+                                    <View style={styles.mobileList}>
+                                        {admins.length === 0 ? (
+                                            <View style={styles.emptyCard}>
+                                                <Text style={styles.emptyText}>Belum ada data administrator.</Text>
+                                            </View>
+                                        ) : (
+                                            admins.map((adm) => {
+                                                const isSelf = Number(adm.id) === Number(currentAdmin?.id);
+                                                const isSuper = adm.role === "super_admin";
+                                                const isActive = adm.status === "aktif" && adm.is_active !== 0;
+
+                                                return (
+                                                    <View key={adm.id} style={styles.mobileCard}>
+                                                        <View style={styles.mobileCardHeader}>
+                                                            <View style={styles.mobileIdentityRow}>
+                                                                <View
+                                                                    style={[
+                                                                        styles.adminAvatar,
+                                                                        isSuper ? styles.adminAvatarSuper : styles.adminAvatarRegular,
+                                                                    ]}
+                                                                >
+                                                                    <Text style={styles.adminAvatarText}>
+                                                                        {(adm.nama || "A").charAt(0).toUpperCase()}
+                                                                    </Text>
+                                                                </View>
+                                                                <View style={styles.mobileIdentityText}>
+                                                                    <Text style={styles.adminNameText} numberOfLines={1}>
+                                                                        {adm.nama} {isSelf ? "(Anda)" : ""}
+                                                                    </Text>
+                                                                    <Text style={styles.adminSubText} numberOfLines={1}>
+                                                                        ID #{adm.id} • Dibuat {formatDate(adm.created_at)}
+                                                                    </Text>
+                                                                </View>
+                                                            </View>
+                                                            <View
+                                                                style={[
+                                                                    styles.statusBadge,
+                                                                    isActive ? styles.statusBadgeActive : styles.statusBadgeInactive,
+                                                                ]}
+                                                            >
+                                                                <View
+                                                                    style={[
+                                                                        styles.statusDot,
+                                                                        isActive ? styles.statusDotActive : styles.statusDotInactive,
+                                                                    ]}
+                                                                />
+                                                                <Text
+                                                                    style={[
+                                                                        styles.statusText,
+                                                                        isActive ? styles.statusTextActive : styles.statusTextInactive,
+                                                                    ]}
+                                                                >
+                                                                    {isActive ? "Aktif" : "Nonaktif"}
+                                                                </Text>
+                                                            </View>
+                                                        </View>
+
+                                                        <View style={styles.mobileMetaList}>
+                                                            <View style={styles.mobileMetaRow}>
+                                                                <Ionicons name="mail-outline" size={14} color="#6B7280" />
+                                                                <Text style={styles.mobileMetaText} numberOfLines={1}>
+                                                                    {adm.email}
+                                                                </Text>
+                                                            </View>
+                                                            <View style={styles.mobileMetaRow}>
+                                                                <Ionicons name="business-outline" size={14} color="#6B7280" />
+                                                                <Text style={styles.mobileMetaText} numberOfLines={1}>
+                                                                    {adm.cabang_bengkel || "AutoCare Cikarang"}
+                                                                </Text>
+                                                            </View>
+                                                            <View style={styles.mobileMetaRow}>
+                                                                <View
+                                                                    style={[
+                                                                        styles.roleBadge,
+                                                                        isSuper ? styles.roleBadgeSuper : styles.roleBadgeAdmin,
+                                                                    ]}
+                                                                >
+                                                                    <Ionicons
+                                                                        name={isSuper ? "shield-checkmark" : "person"}
+                                                                        size={12}
+                                                                        color={isSuper ? "#7C3AED" : "#2563EB"}
+                                                                    />
+                                                                    <Text
+                                                                        style={[
+                                                                            styles.roleText,
+                                                                            isSuper ? styles.roleTextSuper : styles.roleTextAdmin,
+                                                                        ]}
+                                                                    >
+                                                                        {isSuper ? "Super Admin" : "Admin"}
+                                                                    </Text>
+                                                                </View>
+                                                            </View>
+                                                        </View>
+
+                                                        <View style={styles.mobileActionRow}>
+                                                            <TouchableOpacity
+                                                                style={styles.mobileEditBtn}
+                                                                onPress={() => handleOpenEditModal(adm)}
+                                                                activeOpacity={0.7}
+                                                            >
+                                                                <Ionicons name="create-outline" size={15} color="#2563EB" />
+                                                                <Text style={styles.mobileEditBtnText}>Edit</Text>
+                                                            </TouchableOpacity>
+
+                                                            <TouchableOpacity
+                                                                style={[
+                                                                    styles.toggleStatusBtn,
+                                                                    styles.mobileToggleBtn,
+                                                                    isSelf && styles.actionBtnDisabled,
+                                                                    isActive ? styles.toggleStatusDeactivate : styles.toggleStatusActivate,
+                                                                ]}
+                                                                onPress={() => handlePromptToggleStatus(adm)}
+                                                                disabled={isSelf}
+                                                                activeOpacity={0.7}
+                                                            >
+                                                                <Ionicons
+                                                                    name={isActive ? "pause-circle-outline" : "play-circle-outline"}
+                                                                    size={15}
+                                                                    color={isActive ? "#D97706" : "#059669"}
+                                                                />
+                                                                <Text
+                                                                    style={[
+                                                                        styles.toggleStatusText,
+                                                                        isActive ? styles.toggleTextDeactivate : styles.toggleTextActivate,
+                                                                    ]}
+                                                                >
+                                                                    {isActive ? "Nonaktifkan" : "Aktifkan"}
+                                                                </Text>
+                                                            </TouchableOpacity>
+
+                                                            {!isSelf ? (
+                                                                <TouchableOpacity
+                                                                    style={[styles.actionIconBtn, styles.deleteActionBtn]}
+                                                                    onPress={() => handlePromptDelete(adm)}
+                                                                    activeOpacity={0.7}
+                                                                    accessibilityLabel="Hapus Akun Admin"
+                                                                >
+                                                                    <Ionicons name="trash-outline" size={16} color="#DC2626" />
+                                                                </TouchableOpacity>
+                                                            ) : null}
+                                                        </View>
+                                                    </View>
+                                                );
+                                            })
+                                        )}
+                                    </View>
+                                ) : (
                                 <View style={styles.tableCard}>
                                     <ScrollView
                                         horizontal
@@ -642,6 +816,7 @@ export default function AdminSettingsScreen() {
                                         </View>
                                     </ScrollView>
                                 </View>
+                                )}
                             </View>
                         ) : null}
 
@@ -650,7 +825,7 @@ export default function AdminSettingsScreen() {
                         {/* ================================================= */}
                         {activeTab === "system" ? (
                             <View style={styles.tabSection}>
-                                <View style={styles.card}>
+                                <View style={[styles.card, isMobile && styles.cardMobile]}>
                                     <Text style={styles.cardHeaderTitle}>Profil Pusat Servis AutoCare</Text>
                                     <Text style={styles.cardHeaderSubtitle}>
                                         Data identitas resmi bengkel yang tercetak pada faktur, invoice, dan jadwal booking
@@ -680,7 +855,7 @@ export default function AdminSettingsScreen() {
                                     </View>
                                 </View>
 
-                                <View style={styles.card}>
+                                <View style={[styles.card, isMobile && styles.cardMobile]}>
                                     <Text style={styles.cardHeaderTitle}>Kontak Layanan Utama</Text>
                                     <Text style={styles.cardHeaderSubtitle}>
                                         Nomor pusat bantuan dan nama penanggung jawab operasional AutoCare
@@ -740,7 +915,7 @@ export default function AdminSettingsScreen() {
                 animationType="fade"
                 onRequestClose={handleCloseAdminModal}
             >
-                <View style={styles.modalOverlay}>
+                <View style={[styles.modalOverlay, isMobile && { padding: 12 }]}>
                     <Pressable
                         style={StyleSheet.absoluteFill}
                         onPress={handleCloseAdminModal}
@@ -1145,7 +1320,11 @@ const styles = StyleSheet.create({
         padding: 20,
         width: "100%",
         minWidth: 0,
+        overflow: "hidden",
         boxSizing: "border-box",
+    },
+    containerMobile: {
+        padding: 14,
     },
     centerContainer: {
         flex: 1,
@@ -1170,6 +1349,14 @@ const styles = StyleSheet.create({
         marginBottom: 20,
         gap: 6,
         alignSelf: "flex-start",
+        maxWidth: "100%",
+        boxSizing: "border-box",
+    },
+    tabBarMobile: {
+        width: "100%",
+        alignSelf: "stretch",
+        gap: 4,
+        marginBottom: 16,
     },
     tabButton: {
         flexDirection: "row",
@@ -1178,6 +1365,13 @@ const styles = StyleSheet.create({
         paddingHorizontal: 14,
         borderRadius: 8,
         gap: 6,
+    },
+    tabButtonMobile: {
+        flex: 1,
+        justifyContent: "center",
+        paddingHorizontal: 8,
+        paddingVertical: 8,
+        minWidth: 0,
     },
     tabButtonActive: {
         backgroundColor: "#FFFFFF",
@@ -1193,6 +1387,11 @@ const styles = StyleSheet.create({
         fontWeight: "600",
         color: "#6B7280",
     },
+    tabButtonTextMobile: {
+        fontSize: 11.5,
+        flexShrink: 1,
+        textAlign: "center",
+    },
     tabButtonTextActive: {
         color: "#C8102E",
     },
@@ -1207,6 +1406,15 @@ const styles = StyleSheet.create({
         flexWrap: "wrap",
         gap: 12,
     },
+    sectionHeaderRowMobile: {
+        flexDirection: "column",
+        alignItems: "stretch",
+        gap: 10,
+    },
+    sectionHeaderTextWrap: {
+        flex: 1,
+        minWidth: 0,
+    },
     sectionTitle: {
         fontFamily: "Poppins_700Bold",
         fontSize: 17,
@@ -1218,6 +1426,7 @@ const styles = StyleSheet.create({
         fontSize: 12,
         color: "#6B7280",
         marginTop: 2,
+        flexShrink: 1,
     },
     addAdminBtn: {
         flexDirection: "row",
@@ -1227,6 +1436,101 @@ const styles = StyleSheet.create({
         paddingHorizontal: 15,
         borderRadius: 8,
         gap: 6,
+    },
+    addAdminBtnMobile: {
+        width: "100%",
+        justifyContent: "center",
+        paddingVertical: 11,
+    },
+    mobileList: {
+        gap: 12,
+        width: "100%",
+    },
+    mobileCard: {
+        backgroundColor: "#FFFFFF",
+        borderRadius: 12,
+        borderWidth: 1,
+        borderColor: "#E5E7EB",
+        padding: 14,
+        width: "100%",
+        boxSizing: "border-box",
+    },
+    mobileCardHeader: {
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "space-between",
+        gap: 8,
+        marginBottom: 10,
+    },
+    mobileIdentityRow: {
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 10,
+        flex: 1,
+        minWidth: 0,
+    },
+    mobileIdentityText: {
+        flex: 1,
+        minWidth: 0,
+    },
+    mobileMetaList: {
+        gap: 6,
+        paddingVertical: 10,
+        borderTopWidth: 1,
+        borderBottomWidth: 1,
+        borderColor: "#F3F4F6",
+    },
+    mobileMetaRow: {
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 8,
+    },
+    mobileMetaText: {
+        fontFamily: "Poppins_400Regular",
+        fontSize: 12.5,
+        color: "#374151",
+        flex: 1,
+    },
+    mobileActionRow: {
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "flex-end",
+        gap: 8,
+        marginTop: 10,
+    },
+    mobileEditBtn: {
+        flexDirection: "row",
+        alignItems: "center",
+        paddingHorizontal: 10,
+        paddingVertical: 6,
+        borderRadius: 6,
+        backgroundColor: "#EFF6FF",
+        borderWidth: 1,
+        borderColor: "#DBEAFE",
+        gap: 4,
+    },
+    mobileEditBtnText: {
+        fontFamily: "Poppins_600SemiBold",
+        fontSize: 11.5,
+        fontWeight: "600",
+        color: "#2563EB",
+    },
+    mobileToggleBtn: {
+        paddingHorizontal: 10,
+        paddingVertical: 6,
+    },
+    emptyCard: {
+        backgroundColor: "#FFFFFF",
+        borderRadius: 12,
+        borderWidth: 1,
+        borderColor: "#E5E7EB",
+        padding: 24,
+        alignItems: "center",
+    },
+    emptyText: {
+        fontFamily: "Poppins_400Regular",
+        fontSize: 13,
+        color: "#9CA3AF",
     },
     addAdminBtnText: {
         fontFamily: "Poppins_600SemiBold",
@@ -1480,6 +1784,12 @@ const styles = StyleSheet.create({
         borderColor: "#E5E7EB",
         marginBottom: 20,
         maxWidth: 750,
+        width: "100%",
+        boxSizing: "border-box",
+    },
+    cardMobile: {
+        padding: 16,
+        marginBottom: 14,
     },
     cardHeaderTitle: {
         fontFamily: "Poppins_700Bold",
@@ -1514,6 +1824,9 @@ const styles = StyleSheet.create({
         paddingVertical: 10,
         backgroundColor: "#FFFFFF",
         color: "#111827",
+        width: "100%",
+        minWidth: 0,
+        boxSizing: "border-box",
     },
     saveBtn: {
         flexDirection: "row",
